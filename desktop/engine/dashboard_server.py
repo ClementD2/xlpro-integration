@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 import webbrowser
 import sys
-from engine_settings import EngineSettings
+from engine_settings import EngineSettings, plain_path
 from runtime_log import RuntimeLog
 from assistant_service import Assistant
 from diagnostic_evidence import MAX_STUDY
@@ -561,23 +561,33 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--embedded", action="store_true")
     mode.add_argument("--verify-sdk", action="store_true")
+    mode.add_argument("--auth-status", action="store_true")
     args = parser.parse_args()
-    if args.verify_sdk:
+    if args.verify_sdk or args.auth_status:
         import asyncio
         from importlib.metadata import version
         from copilot import CopilotClient, RuntimeConnection
+        state = plain_path(HOME / "assistant-state") if args.auth_status else HOME
+        if args.auth_status:
+            state.mkdir(exist_ok=True)
         client = CopilotClient(connection=RuntimeConnection.for_stdio(path=str(SETTINGS.cli)),
-                               mode="empty", base_directory=str(HOME), working_directory=str(HOME),
-                               use_logged_in_user=False)
+                               mode="empty", base_directory=str(state), working_directory=str(state),
+                               use_logged_in_user=args.auth_status, log_level="error")
         if client is None or not SETTINGS.cli.is_file():
             raise ValueError("The bundled SDK or runtime is unavailable.")
         async def verify_transport():
             try:
                 await asyncio.wait_for(client.start(), 25)
-                return await asyncio.wait_for(client.get_status(), 10)
+                query = client.get_auth_status if args.auth_status else client.get_status
+                return await asyncio.wait_for(query(), 10)
             finally:
-                await client.stop()
+                await asyncio.wait_for(client.stop(), 10)
         status = asyncio.run(verify_transport())
+        if args.auth_status:
+            if not isinstance(status.isAuthenticated, bool):
+                raise ValueError("Invalid runtime authentication status.")
+            print(json.dumps({"authenticated": status.isAuthenticated}), flush=True)
+            return
         runtime_version = subprocess.run([str(SETTINGS.cli), "--version"], capture_output=True,
                                          text=True, timeout=30, check=True, creationflags=NO_WINDOW)
         print(json.dumps({"sdk": version("github-copilot-sdk"), "cli": runtime_version.stdout.strip(),

@@ -95,6 +95,10 @@ const server = http.createServer((request, response) => {
     result.checks.push(...mergeResult.checks);
     result.passed += emptyChecks.length;
     result.checks.push(...emptyChecks);
+    const { default: verifyAuthentication } = await import(pathToFileURL(path.join(root, "preview", "authentication-check.mjs")));
+    const authenticationResult = await verifyAuthentication(page, { baseUrl: origin });
+    result.passed += authenticationResult.passed;
+    result.checks.push(...authenticationResult.checks);
     fs.writeFileSync(path.join(screenshotDirectory, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
     console.log(JSON.stringify(result, null, 2));
   } finally {

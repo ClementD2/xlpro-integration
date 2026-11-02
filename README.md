@@ -11,7 +11,8 @@ renumbered solely because of examples. Existing dossiers, counters, drafts,
 historical source links and closed minutes are retained. Synthetic records are
 available only through explicit browser qualification mode or the diagnostic
 package's validated temporary test-profile opt-in, never the hardened package.
-Version 0.17.0 retains the earlier visual redesign with an original dedicated
+Version 0.18.0 adds verified sign-in feedback while retaining the visual redesign
+with an original dedicated
 XL mark, XLPro 400-inspired gold and XLPro 6300-inspired slate, a light dossier
 rail and a task-first workspace. These are reference-inspired colors, not certified
 corporate tokens or an official Legrand logo. On narrow windows the selected
@@ -49,7 +50,7 @@ removed. This is not production migration or real-account/debugger qualification
 ## Run the packaged application
 
 The complete portable archive is
-`dist\XLPro-Integration-0.17.0-Windows-x64.zip`. Extract the whole archive, then
+`dist\XLPro-Integration-0.18.0-Windows-x64.zip`. Extract the whole archive, then
 open `XLPro Integration.exe` inside its application directory. The archive
 includes the owned engine, SDK, CLI, runtime, license notices and optional
 installer; no separate old Assistant is needed.
@@ -57,7 +58,7 @@ installer; no separate old Assistant is needed.
 From this directory, open:
 
 ```powershell
-& ".\dist\hardened\0.17.0\XLPro Integration Evaluation-win32-x64\XLPro Integration.exe"
+& ".\dist\hardened\0.18.0\XLPro Integration Evaluation-win32-x64\XLPro Integration.exe"
 ```
 
 Keep the **entire application directory** together. The EXE requires its bundled
@@ -93,7 +94,7 @@ has not been positively qualified. No certificate discovery or signing is attemp
 Only when unsigned evaluation is allowed by organizational policy:
 
 ```powershell
-& ".\dist\hardened\0.17.0\XLPro Integration Evaluation-win32-x64\Install.ps1" -AllowUnsignedEvaluation
+& ".\dist\hardened\0.18.0\XLPro Integration Evaluation-win32-x64\Install.ps1" -AllowUnsignedEvaluation
 ```
 
 Do not bypass execution policy or Windows protections. Hashes detect corruption;
@@ -109,8 +110,15 @@ requires an appropriate earlier backup and compatible executable.
 Its history, technical state, logs and managed debug study copy are confined to
 `Engine` inside this application's separate profile. No old history, descriptors
 or studies are discovered or imported. **Se connecter à GitHub Copilot…** opens
-the unmodified official CLI login in its own console after native confirmation;
-this is not a model request. No account login is performed during qualification.
+the unmodified official CLI login in its own console after native confirmation.
+The console can close immediately when an authentication is already available,
+including an inherited environment credential. Process completion alone is not
+reported as authentication: the bundled SDK then checks its official status
+without creating a model session. The UI distinguishes recognized authentication,
+missing authentication and an unavailable status check; no account identifier,
+token or raw CLI output is returned to the renderer. Recognized authentication is
+not proof that a model request or entitlement will succeed. No account login is
+performed during qualification.
 **Choisir l’atelier de compilation…** explicitly selects an existing
 `Build\LocalDev` containing its guarded build scripts, independent Data and the
 associated Sources checkout. Git metadata is read only after that selection.
@@ -779,6 +787,10 @@ import reviewed ICS, copy minutes through a test-only clipboard stub, create
 follow-up meetings, and remove/undo records without orphaning private reports.
 The actual frozen and installed SDK/CLI perform a local JSON-RPC status handshake
 with logged-in-user access disabled, without sign-in, a model session or a cloud prompt.
+The frozen and installed engine also exercise their official authentication-status
+query in a temporary empty engine profile; only a boolean is consumed, never an
+account identifier. Native success/failure feedback uses synthetic login outcomes,
+not an automated real OAuth login.
 Installer tests use isolated synthetic destinations and never install into the
 user's real application directory. The distribution smoke copies the exact
 inventoried package through its own installer, rechecks every installed hash,
@@ -794,6 +806,15 @@ The observed packaged runtime is Electron 45.1.0, Chromium 156.0.8078.49, Node
 inspection use the developer Node's SQLite, which can differ; consult the
 generated runtime report rather than inferring the desktop version from PATH.
 Automated coverage does not replace real task testing or certify production use.
+
+The 0.18.0 sign-in correction passed 257 unit tests, 204 browser checks and
+230 diagnostic packaged checks. Both the exact hardened executable and its
+temporary installed copy passed startup/restart and inspection-port refusal.
+All 827 installed runtime files were rehashed, and the actual installed SDK/CLI
+authentication-status path returned only a boolean without creating a model
+session. The unchanged 0.17.0 archive remains available as a qualified fallback.
+These checks do not establish acceptance of a real model request, compilation
+or live debugger session.
 
 The 0.17.0 delivery passed 243 unit tests, 195 browser checks and
 225 diagnostic packaged checks. The separate hardened executable passed

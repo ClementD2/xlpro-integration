@@ -23,6 +23,46 @@ async function runIntegratedChecks(context) {
   await page.waitForFunction(() => document.querySelector("#atelier-feedback").textContent.includes("annulée"));
   check("Cancelling the separate sign-in confirmation does not launch a login or send a prompt",
     await page.locator("#atelier-transcript article").count() === 0);
+  await getApplication().evaluate(({ app, dialog }) => {
+    const require = process.getBuiltinModule("node:module").createRequire(`${app.getAppPath()}\\package.json`);
+    const { OwnedEngine } = require("./desktop/owned-engine.cjs");
+    const { AtelierError } = require("./desktop/atelier-client.cjs");
+    globalThis.syntheticOriginalLogin = OwnedEngine.prototype.login;
+    globalThis.syntheticLoginCalls = 0;
+    OwnedEngine.prototype.login = async () => {
+      globalThis.syntheticLoginCalls++;
+      const outcome = globalThis.syntheticLoginOutcome;
+      if (outcome.code) throw new AtelierError(outcome.code);
+      return outcome;
+    };
+    dialog.showMessageBox = async () => ({ response: 1 });
+  });
+  try {
+    for (const [outcome, text, isError] of [
+      [{ authenticated: true }, "reconnue par le CLI", false],
+      [{ code: "ENGINE_LOGIN_REQUIRED" }, "Relance", true],
+      [{ code: "ENGINE_AUTH_CHECK_FAILED" }, "n’a pas pu être vérifié", true],
+      [{ authenticated: true }, "reconnue par le CLI", false]
+    ]) {
+      await getApplication().evaluate((_, value) => { globalThis.syntheticLoginOutcome = value; }, outcome);
+      await page.locator("#atelier-login").click();
+      await page.locator(isError ? "#atelier-error" : "#atelier-feedback").filter({ hasText: text }).waitFor();
+      check(`Native sign-in IPC presents ${outcome.code || "recognized authentication"} without generic completion`,
+        await page.locator("#atelier-error").isVisible() === isError &&
+        !(await page.locator("#atelier-feedback").textContent()).includes("Opération terminée"));
+    }
+    check("Synthetic native login outcomes do not invoke OAuth or send a model prompt",
+      await getApplication().evaluate(() => globalThis.syntheticLoginCalls === 4) &&
+      await page.locator("#atelier-transcript article").count() === 0);
+  } finally {
+    await getApplication().evaluate(({ app }) => {
+      const require = process.getBuiltinModule("node:module").createRequire(`${app.getAppPath()}\\package.json`);
+      require("./desktop/owned-engine.cjs").OwnedEngine.prototype.login = globalThis.syntheticOriginalLogin;
+      delete globalThis.syntheticOriginalLogin;
+      delete globalThis.syntheticLoginOutcome;
+      delete globalThis.syntheticLoginCalls;
+    });
+  }
   await page.locator("#operational-assistant").scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(resultsDirectory, "desktop-bundled-engine.png"), fullPage: true });
   await getApplication().evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(840, 1000));

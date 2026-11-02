@@ -2,7 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawn } = require("node:child_process");
+const childProcess = require("node:child_process");
 const { AtelierError } = require("./atelier-client.cjs");
 
 function plainPath(filename) {
@@ -25,6 +25,7 @@ class OwnedEngine {
     this.descriptor = null;
     this.starting = null;
     this.stopping = null;
+    this.loginChild = null;
   }
 
   start() {
@@ -45,7 +46,7 @@ class OwnedEngine {
         reject(error instanceof AtelierError ? error : new AtelierError("ENGINE_NOT_INSTALLED"));
         return;
       }
-      const child = spawn(this.executable, this.arguments, {
+      const child = childProcess.spawn(this.executable, this.arguments, {
         cwd: this.home, windowsHide: true, stdio: ["pipe", "pipe", "pipe"],
         env: { ...process.env, PYTHONUTF8: "1",
           XLPRO_INTEGRATION_ENGINE_HOME: this.home, XLPRO_INTEGRATION_ENGINE_ASSETS: this.assets }
@@ -121,15 +122,67 @@ class OwnedEngine {
     fs.mkdirSync(this.home, { recursive: true });
     return new Promise((resolve, reject) => {
       const powershell = path.join(process.env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-      const child = spawn(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
+      const child = childProcess.spawn(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
         "$ErrorActionPreference='Stop'; $p=Start-Process -FilePath $env:XLPRO_INTEGRATION_LOGIN_CLI -ArgumentList @('login') -PassThru -Wait; exit $p.ExitCode"],
       { cwd: this.home, windowsHide: true, stdio: "ignore",
         env: { ...process.env, XLPRO_INTEGRATION_LOGIN_CLI: executable } });
       this.loginChild = child;
-      child.once("error", () => { this.loginChild = null; reject(new AtelierError("ENGINE_LOGIN_FAILED")); });
+      let completed = false;
+      child.once("error", () => {
+        if (completed) return;
+        completed = true; this.loginChild = null; reject(new AtelierError("ENGINE_LOGIN_FAILED"));
+      });
       child.once("exit", code => {
-        this.loginChild = null;
-        if (code === 0) resolve(); else reject(new AtelierError("ENGINE_LOGIN_FAILED"));
+        if (completed) return;
+        completed = true;
+        if (code !== 0) {
+          this.loginChild = null; reject(new AtelierError("ENGINE_LOGIN_FAILED")); return;
+        }
+        this.authenticationStatus().then(result => {
+          this.loginChild = null;
+          if (result.authenticated) resolve(result);
+          else reject(new AtelierError("ENGINE_LOGIN_REQUIRED"));
+        }, error => { this.loginChild = null; reject(error); });
+      });
+    });
+  }
+
+  /** Query only the bundled SDK authentication status, without creating a model session. */
+  async authenticationStatus() {
+    plainPath(this.executable); plainPath(this.assets); plainPath(this.home);
+    if (!fs.existsSync(this.executable)) return Promise.reject(new AtelierError("ENGINE_NOT_INSTALLED"));
+    return new Promise((resolve, reject) => {
+      const child = childProcess.spawn(this.executable, ["--auth-status"], {
+        cwd: this.home, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
+        env: { ...process.env, PYTHONUTF8: "1",
+          XLPRO_INTEGRATION_ENGINE_HOME: this.home, XLPRO_INTEGRATION_ENGINE_ASSETS: this.assets }
+      });
+      let output = "", settled = false;
+      const finish = (error, result) => {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        if (error) {
+          reject(new AtelierError("ENGINE_AUTH_CHECK_FAILED"));
+          if (child.pid) child.kill();
+        } else resolve(result);
+      };
+      const timer = setTimeout(() => finish(true), this.timeout * 2);
+      child.stdout.setEncoding("utf8");
+      child.stdout.on("data", chunk => {
+        output += chunk;
+        if (output.length > 4096) finish(true);
+      });
+      child.stdout.on("error", () => finish(true));
+      child.stderr.resume();
+      child.once("error", () => finish(true));
+      child.once("close", code => {
+        if (settled) return;
+        if (code !== 0) { finish(true); return; }
+        let result;
+        try { result = JSON.parse(output); } catch { finish(true); return; }
+        if (!result || typeof result !== "object" || Object.keys(result).join(",") !== "authenticated" ||
+            typeof result.authenticated !== "boolean") { finish(true); return; }
+        finish(false, result);
       });
     });
   }

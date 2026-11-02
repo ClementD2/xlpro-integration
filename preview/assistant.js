@@ -10,6 +10,8 @@
     logs: "Nettoyer les anciens journaux", objects: "Nettoyer les objets de compilation" };
   const errors = {
     ENGINE_LOGIN_FAILED: "La connexion officielle n’a pas abouti. Vérifie la console et les droits de ton compte ; aucun message n’est envoyé automatiquement.",
+    ENGINE_LOGIN_REQUIRED: "Le CLI ne reconnaît aucune authentification après la fermeture de la console. Relance « Se connecter à GitHub Copilot… » et termine la connexion officielle. Aucun message n’a été envoyé au modèle.",
+    ENGINE_AUTH_CHECK_FAILED: "Le statut de connexion n’a pas pu être vérifié. Réessaie « Se connecter à GitHub Copilot… » ; aucune authentification ni réussite d’accès au modèle n’est présumée.",
     ENGINE_LOGIN_BUSY: "Une connexion est déjà en cours. Termine ou ferme sa console avant de réessayer.",
     ENGINE_NOT_INSTALLED: "Le moteur intégré manque dans cette installation. Conserve le dossier complet de l’application.",
     ENGINE_START_FAILED: "Le moteur intégré n’a pas démarré. Aucune commande ni demande cloud n’a été exécutée.",
@@ -210,12 +212,17 @@
       if (working || !desktop?.assistant) return;
       clearTimeout(timer); working = true; foreground = true; memory.failure = null; updateButtons(); $("#atelier-error").hidden = true;
       try {
-        if (input.operation === "loginEngine") feedback("Connexion officielle dans une console séparée. Termine ou ferme cette console ; aucun message n’est envoyé.");
+        if (input.operation === "loginEngine") feedback("Connexion officielle, puis vérification du statut. La console peut se fermer si une authentification est déjà disponible. Aucun message n’est envoyé au modèle.");
         const result = await desktop.assistant({ ...input, ...(memory.connectionId && !["read", "compare", "connect", "image", "startEngine", "configureEngine", "loginEngine"].includes(input.operation) ? { connectionId: memory.connectionId } : {}) });
         if (!result.ok) {
+          if (input.operation === "loginEngine") feedback("Connexion non confirmée. Aucun message envoyé au modèle.");
           if (result.code === "CANCELLED") feedback("Opération annulée. Aucune nouvelle demande transmise.");
           else error(result);
           return false;
+        }
+        if (input.operation === "loginEngine" && result.authenticated !== true) {
+          feedback("Connexion non confirmée. Aucun message envoyé au modèle.");
+          error({ code: "ENGINE_AUTH_CHECK_FAILED" }); return false;
         }
         if (result.connectionId) { memory.connectionId = result.connectionId; memory.state = result.state; }
         if (input.operation === "disconnect") { memory.connectionId = null; memory.state = null; memory.image = null; }
@@ -228,7 +235,9 @@
           if (currentChat) { currentChat.reset(); currentChat.elements.text.value = ""; delete currentChat.dataset.unsaved; }
         }
         showLocal(); renderState();
-        feedback(result.accepted ? "Demande acceptée par le moteur. Actualisation du résultat en cours ; ce n’est pas encore une réussite d’exécution." : "Opération terminée. Aucun envoi cloud implicite.");
+        feedback(input.operation === "loginEngine" ?
+          "Connexion GitHub Copilot reconnue par le CLI. Aucun message envoyé au modèle." :
+          result.accepted ? "Demande acceptée par le moteur. Actualisation du résultat en cours ; ce n’est pas encore une réussite d’exécution." : "Opération terminée. Aucun envoi cloud implicite.");
         return true;
       } catch {
         error({ code: "ATELIER_UNAVAILABLE" }); return false;

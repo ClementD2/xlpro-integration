@@ -28,6 +28,9 @@ const { createAtelierClient } = require("./atelier-client.cjs");
     assert.match(runtime.transportVersion, /1\.0\.105/);
     assert.equal(typeof runtime.protocol, "number");
     assert.equal(runtime.cloudRequest, false);
+    const authentication = await engine.authenticationStatus();
+    assert.deepEqual(Object.keys(authentication), ["authenticated"]);
+    assert.equal(typeof authentication.authenticated, "boolean");
     const connection = await client.connect(await engine.start());
     assert.equal(connection.state.assistant.available, true);
     assert.equal(connection.state.assistant.busy, false);
@@ -51,6 +54,7 @@ const { createAtelierClient } = require("./atelier-client.cjs");
     assert.equal(await engine.stop(), true);
     console.log(JSON.stringify({ actualFrozenEngine: true, sdkImport: runtime.sdk, unmodifiedCli: runtime.cli,
       privateProfile: true, noWorkshopRead: true, unconfiguredSourceSendRefused: true,
+      officialAuthenticationStatusBooleanOnly: true, modelSessionCreated: false,
       gracefulStopAndRestart: true, cloudRequest: false }));
   } finally {
     await engine.stop();

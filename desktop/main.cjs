@@ -251,9 +251,9 @@ const operationalAssistant = async (event, input) => {
       if (Object.keys(input).length !== 1) throw new AtelierError("INVALID_ATELIER_REQUEST");
       if (input.operation === "loginEngine") {
         if (!await confirm("Ouvrir la connexion officielle GitHub Copilot ?",
-          "Une console du CLI embarqué demandera la connexion à ton compte. Aucun dossier, étude, catalogue ni message n’est envoyé par cette action. Ne communique aucun code de connexion dans le suivi ou le chat. Termine ou ferme la console pour revenir à l’application.")) return { ok: false, code: "CANCELLED" };
-        await engine.login();
-        return { ok: true };
+          "Une console du CLI embarqué demandera la connexion à ton compte si nécessaire. Elle peut se fermer immédiatement si une authentification est déjà disponible. L’application vérifiera ensuite le statut officiel, sans demande au modèle ni envoi de dossier, étude ou catalogue. Ne communique aucun code de connexion dans le suivi ou le chat.")) return { ok: false, code: "CANCELLED" };
+        const authentication = await engine.login();
+        return { ok: true, authenticated: authentication.authenticated };
       }
       if (input.operation === "configureEngine") {
         const choice = await dialog.showOpenDialog(window, {
