@@ -17,6 +17,7 @@ import urllib.parse
 import urllib.request
 
 from assistant_service import checked_path, write_json
+from engine_settings import launch_vscode
 
 
 READ_ACTIONS = {"status", "threads", "stackTrace", "scopes", "variables", "exceptionInfo"}
@@ -86,9 +87,6 @@ class AgentDebugger:
                 if result.returncode:
                     raise ValueError("Le pont existant ne répond pas mais son processus est présent. Vérifie sa fenêtre VS Code.")
                 self.descriptor.unlink()
-        code = Path(os.environ["LOCALAPPDATA"]) / "Programs\\Microsoft VS Code\\Code.exe"
-        if not code.is_file():
-            raise ValueError("VS Code est absent de son emplacement local prévu.")
         workspace = self.home / "XLPro4-local.code-workspace"
         for item in (workspace, *workspace.parents):
             if item.is_symlink() or item.is_junction():
@@ -101,12 +99,11 @@ class AgentDebugger:
                          "cmake.configureOnOpen": False,
                          "cmake.useCMakePresets": "never"},
         })
-        subprocess.Popen(
-            [str(code), "--new-window", "--skip-add-to-recently-opened",
+        launch_vscode(
+            ["--new-window", "--skip-add-to-recently-opened",
              "--extensionDevelopmentPath=" + str(self.assets / "AgentDebugger"),
              str(workspace)],
-            cwd=self.root, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+            cwd=self.root)
         deadline = time.monotonic() + 40
         while time.monotonic() < deadline:
             if self.descriptor.is_file():

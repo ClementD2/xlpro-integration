@@ -21,7 +21,7 @@ function activate(context) {
   const token = crypto.randomBytes(32).toString("hex");
   let owned = null;
   let pendingBreakpoints = [];
-  let status = {running:false, stopped:false, threadId:null, pid:null, breakpoints:[], error:null};
+  let status = {running:false, stopped:false, threadId:null, reason:null, pid:null, breakpoints:[], error:null};
   const inside = (parent, file) => {
     const relative = path.relative(parent, path.resolve(file));
     return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
@@ -45,14 +45,14 @@ function activate(context) {
         onDidSendMessage(message) {
           if(message.type==="event") {
             if(message.event==="stopped")status={...status,stopped:true,threadId:message.body.threadId,reason:message.body.reason};
-            if(message.event==="continued")status={...status,stopped:false,threadId:null};
+            if(message.event==="continued")status={...status,stopped:false,threadId:null,reason:null};
             if(message.event==="process")status.pid=message.body.systemProcessId;
-            if(message.event==="exited")status={...status,running:false,stopped:false,exitCode:message.body.exitCode};
+            if(message.event==="exited")status={...status,running:false,stopped:false,threadId:null,reason:null,exitCode:message.body.exitCode};
           }
           if(message.type==="response"&&message.command==="setBreakpoints"&&message.success)status.breakpoints=message.body.breakpoints;
         },
         onError(error){status.error=String(error);},
-        onExit(code){status={...status,running:false,stopped:false,adapterExitCode:code};}
+        onExit(code){status={...status,running:false,stopped:false,threadId:null,reason:null,adapterExitCode:code};}
       };
     }
   }));
@@ -60,7 +60,7 @@ function activate(context) {
     if(session.name===name&&session.type==="cppvsdbg"){owned=session;status={...status,running:true,error:null};}
   }));
   context.subscriptions.push(vscode.debug.onDidTerminateDebugSession(session=>{
-    if(session===owned){owned=null;status={...status,running:false,stopped:false,threadId:null};}
+    if(session===owned){owned=null;status={...status,running:false,stopped:false,threadId:null,reason:null};}
   }));
   async function action(payload) {
     if(payload.action==="status")return {...status,sessionActive:Boolean(owned)};
@@ -113,7 +113,7 @@ function activate(context) {
       const folders=vscode.workspace.workspaceFolders||[];
       const folder=folders.find(item=>path.resolve(item.uri.fsPath).toLowerCase()===root.toLowerCase());
       if(!folder)throw new Error("Open this workshop's workspace in VS Code.");
-      status={running:false,stopped:false,threadId:null,pid:null,breakpoints:[],error:null};
+      status={running:false,stopped:false,threadId:null,reason:null,pid:null,breakpoints:[],error:null};
       const started=await vscode.debug.startDebugging(folder,{
         name,type:"cppvsdbg",request:"launch",program,cwd:common,args,
         stopAtEntry:payload.stopAtEntry===true,console:"internalConsole",

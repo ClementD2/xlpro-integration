@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 
@@ -14,6 +15,20 @@ def plain_path(value):
         if candidate.is_symlink() or candidate.is_junction():
             raise ValueError("Linked engine paths are refused.")
     return path
+
+
+def launch_vscode(arguments, *, cwd):
+    """Request a GUI opening without owning its lifetime or claiming readiness."""
+    code = plain_path(Path(os.environ["LOCALAPPDATA"]) / "Programs\\Microsoft VS Code\\Code.exe")
+    if not code.is_file():
+        raise ValueError("VS Code est absent de son emplacement local prévu.")
+    environment = os.environ.copy()
+    environment.pop("ELECTRON_RUN_AS_NODE", None)
+    return subprocess.Popen(
+        [str(code), *arguments], cwd=cwd, env=environment,
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
 
 
 class EngineSettings:

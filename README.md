@@ -11,6 +11,9 @@ renumbered solely because of examples. Existing dossiers, counters, drafts,
 historical source links and closed minutes are retained. Synthetic records are
 available only through explicit browser qualification mode or the diagnostic
 package's validated temporary test-profile opt-in, never the hardened package.
+Version 0.18.3 clears obsolete debugger stop metadata after resumption and
+termination, follows actual Assistant/command progress, and dispatches native
+VS Code opening directly without waiting for the editor's lifetime.
 Version 0.18.2 creates the Assistant debugger workspace without automatic CMake
 configuration or preset selection, matching the guarded manual workshop.
 The 0.18.1 correction explicitly permits approved debugger launches without a
@@ -54,7 +57,7 @@ removed. This is not production migration or real-account/debugger qualification
 ## Run the packaged application
 
 The complete portable archive is
-`dist\XLPro-Integration-0.18.2-Windows-x64.zip`. Extract the whole archive, then
+`dist\XLPro-Integration-0.18.3-Windows-x64.zip`. Extract the whole archive, then
 open `XLPro Integration.exe` inside its application directory. The archive
 includes the owned engine, SDK, CLI, runtime, license notices and optional
 installer; no separate old Assistant is needed.
@@ -62,7 +65,7 @@ installer; no separate old Assistant is needed.
 From this directory, open:
 
 ```powershell
-& ".\dist\hardened\0.18.2\XLPro Integration Evaluation-win32-x64\XLPro Integration.exe"
+& ".\dist\hardened\0.18.3\XLPro Integration Evaluation-win32-x64\XLPro Integration.exe"
 ```
 
 Keep the **entire application directory** together. The EXE requires its bundled
@@ -98,7 +101,7 @@ has not been positively qualified. No certificate discovery or signing is attemp
 Only when unsigned evaluation is allowed by organizational policy:
 
 ```powershell
-& ".\dist\hardened\0.18.2\XLPro Integration Evaluation-win32-x64\Install.ps1" -AllowUnsignedEvaluation
+& ".\dist\hardened\0.18.3\XLPro Integration Evaluation-win32-x64\Install.ps1" -AllowUnsignedEvaluation
 ```
 
 Do not bypass execution policy or Windows protections. Hashes detect corruption;
@@ -160,6 +163,18 @@ update/configure/build/test/run/debug actions, storage measurement and confirmed
 cleanup, proposed source changes/apply/restore, pending human decisions and
 interruption. Native confirmations are separate from cloud consent. Jobs execute
 with the account's rights, not in an OS sandbox. Acceptance is not execution success.
+After acceptance, the UI follows actual pending decisions, processing, responses,
+interruption and job exit results. A visible shortcut focuses the pending request
+without granting permission. A failed state refresh exposes uncertainty and offers
+manual state refresh; commands are never resent automatically.
+**Ouvrir VS Code (atelier)** retains the manual workshop's existing
+`XLPro4-local.code-workspace`, requesting the official local `Code.exe` directly
+instead of waiting on `Develop.ps1` and its `code.cmd` intermediary. It uses no
+engine control streams and removes inherited `ELECTRON_RUN_AS_NODE`. The job
+reports `outcome=requested`, not an editor-ready claim or a successful C++ launch,
+and does not remain busy until the IDE closes. Missing files, spawn errors and
+an observed immediate nonzero exit remain failures. A later IDE crash cannot be
+ruled out by dispatch alone. The original cold CLI failure's cause is not established.
 Disconnecting does not stop or roll back an engine. Closing the application
 stops its idle owned engine, not an external one.
 Its catalogue/SDK/debugger/runtime capabilities are conditional on that engine's
@@ -220,8 +235,11 @@ debugger extension is waiting for startup to finish. The 40-second bridge timeou
 workspace trust and C++ extension dependency remain unchanged. An already responding
 bridge is reused without rewriting its workspace or interrupting its session.
 Use the rebuilt package and restart the application to load corrected frozen-engine
-instructions; source edits do not change an already running engine. These corrections
-do not establish a fix for the separate native workshop-opening failure.
+instructions; source edits do not change an already running engine. Current-stop
+`reason` and `threadId` are cleared on continuation, process exit, adapter exit and
+owned-session termination. An already active VS Code bridge keeps its loaded
+extension until its session and window are closed normally; it is not hot-reloaded
+or interrupted to activate a correction.
 
 Independent native file reading/comparison needs no engine. UTF-8 text files are
 limited to 1 MiB; excerpts to 120 lines/16,000 characters; displayed differences to
@@ -829,6 +847,22 @@ The observed packaged runtime is Electron 45.1.0, Chromium 156.0.8078.49, Node
 inspection use the developer Node's SQLite, which can differ; consult the
 generated runtime report rather than inferring the desktop version from PATH.
 Automated coverage does not replace real task testing or certify production use.
+
+The 0.18.3 operational correction passed 263 unit tests, including eleven Python
+debugger-policy/workspace cases, five Python native-opening cases and four tests
+of the actual JavaScript extension's stop-state transitions, plus 218 browser
+and 230 diagnostic packaged checks. Fourteen browser checks cover progress,
+permission navigation, cancellation, failure, interruption and explicit refresh
+recovery. The exact hardened runtime and its isolated installed copy passed
+startup/restart and inspection refusal; 827 installed runtime files were rehashed.
+The frozen debugger startup, native dispatch and shared GUI launcher's bytecode
+and constants match the reviewed source, as do the bundled extension bytes.
+A real VS Code GUI opened with an empty isolated profile and the synthetic
+workspace title, while the native job released in 0.026 seconds and the editor
+remained alive; that owned window closed normally. This did not open the user's
+workshop, touch their debugger, prove the original cold-profile failure's cause,
+or qualify its resolution in their profile. The 0.18.0, 0.18.1 and 0.18.2
+archives are retained unchanged. Existing user bridges are not hot-reloaded.
 
 The 0.18.2 debugger-startup correction passed 258 unit tests, including eleven
 Python cases covering launch policy, actual generated workspace settings,

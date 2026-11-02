@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 import webbrowser
 import sys
-from engine_settings import EngineSettings, plain_path
+from engine_settings import EngineSettings, launch_vscode, plain_path
 from runtime_log import RuntimeLog
 from assistant_service import Assistant
 from diagnostic_evidence import MAX_STUDY
@@ -297,6 +297,22 @@ class Dashboard:
                 raise RuntimeError("Linked log file refused.")
             if current.exists():
                 current.replace(previous)
+            if action == "debug":
+                workspace = plain_path(WORKSHOP / "XLPro4-local.code-workspace")
+                if not workspace.is_file():
+                    raise ValueError("L'espace VS Code de cet atelier est absent. Configure d'abord l'atelier.")
+                launcher = launch_vscode([str(workspace)], cwd=ROOT)
+                code = launcher.poll()
+                if code is not None and code != 0:
+                    raise RuntimeError(f"VS Code a refusé la demande d'ouverture (code {code}).")
+                message = ("Ouverture de l'atelier demandée à VS Code. "
+                           "Vérifie sa fenêtre ; XLPro4 n'est pas lancé par cette action.")
+                current.write_text(message + "\n", encoding="utf-8")
+                with self.lock:
+                    self.output.append(message)
+                    self.job.update(running=False, endedAt=time.time(), exitCode=code,
+                                    outcome="requested", message=message)
+                return
             args = [POWERSHELL, "-NoProfile", "-File",
                     str(WORKSHOP / "Develop.ps1"), "-Action", ACTIONS[action], "-Configuration", "Debug"]
             if action == "run":
@@ -308,7 +324,7 @@ class Dashboard:
                 args.append("-ConfirmCleanup")
             with current.open("w", encoding="utf-8") as log:
                 process = subprocess.Popen(
-                    args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    args, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                     encoding="utf-8", errors="replace", creationflags=NO_WINDOW,
                 )
                 written = 0

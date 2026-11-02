@@ -99,6 +99,10 @@ const server = http.createServer((request, response) => {
     const authenticationResult = await verifyAuthentication(page, { baseUrl: origin });
     result.passed += authenticationResult.passed;
     result.checks.push(...authenticationResult.checks);
+    const { default: verifyProgress } = await import(pathToFileURL(path.join(root, "preview", "progress-check.mjs")));
+    const progressResult = await verifyProgress(page, { baseUrl: origin, screenshotDirectory });
+    result.passed += progressResult.passed;
+    result.checks.push(...progressResult.checks);
     fs.writeFileSync(path.join(screenshotDirectory, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
     console.log(JSON.stringify(result, null, 2));
   } finally {
