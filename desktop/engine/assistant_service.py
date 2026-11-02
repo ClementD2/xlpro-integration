@@ -77,9 +77,14 @@ to apply it separately. Do not replace source corrections with shell writes.
 Use Build\\LocalDev\\Develop.ps1 for guarded Build/Test/Configure actions. Do not install packages
 without a missing dependency or changed manifest. Preserve other people's processes and work.
 Never force-close XLPro4. Do not launch XLPro4 from a native shell: use debugger_control launch,
-which launches only the workshop's Debug executable, on an authorized managed study copy.
-For debugging: open the bridge, set relevant Sources breakpoints, launch, read status/threads/
-stackTrace/scopes/variables. Ask the user to reproduce their actions if needed. Breakpoint
+which launches only the workshop's Debug executable. Both launch modes are supported:
+useStudy=false launches without a study and must not require an attachment or a managed copy.
+useStudy=true requires an attached study authorized for this send and opens only its managed
+copy, never the original. Never substitute one launch mode for the mode the user requested.
+Use only the debugging operations needed for the user's request. Opening the bridge or reading
+status does not launch XLPro4 or take over an existing debug session. Set relevant Sources
+breakpoints and read threads/stackTrace/scopes/variables only when needed and authorized.
+Ask the user to reproduce their actions if needed. Breakpoint
 staging is not verification; use the actual adapter's verified response and stopped frame.
 An evaluate expression can have side effects and requires approval. Never claim a hypothetical
 stack, variable value, successful build or test as observed. If the binary/PDB/source versions
@@ -568,8 +573,10 @@ class Assistant:
             tools.append(Tool(
                 name="debugger_control",
                 description="Use real cppvsdbg via VS Code. open starts the bridge (not the app); "
-                "setBreakpoints takes workspace-relative path and lines; launch optionally opens "
-                "the authorized study COPY. status/threads/stackTrace/scopes/variables read live state. "
+                "setBreakpoints takes workspace-relative path and lines. launch with useStudy=false "
+                "starts without any study; no attachment or managed copy is required. "
+                "useStudy=true opens only the attached, authorized study COPY, never the original. "
+                "status/threads/stackTrace/scopes/variables read live state. "
                 "Native DAP arguments go in arguments. No terminate/attach operation is provided.",
                 handler=debug, parameters={"type": "object", "properties": {
                     "action": {"type": "string"}, "path": {"type": "string"},

@@ -11,7 +11,9 @@ renumbered solely because of examples. Existing dossiers, counters, drafts,
 historical source links and closed minutes are retained. Synthetic records are
 available only through explicit browser qualification mode or the diagnostic
 package's validated temporary test-profile opt-in, never the hardened package.
-Version 0.18.0 adds verified sign-in feedback while retaining the visual redesign
+Version 0.18.1 explicitly permits approved debugger launches without a study,
+correcting an agent instruction that contradicted the existing tool contract.
+The verified sign-in feedback introduced in 0.18.0 remains, along with the visual redesign
 with an original dedicated
 XL mark, XLPro 400-inspired gold and XLPro 6300-inspired slate, a light dossier
 rail and a task-first workspace. These are reference-inspired colors, not certified
@@ -50,7 +52,7 @@ removed. This is not production migration or real-account/debugger qualification
 ## Run the packaged application
 
 The complete portable archive is
-`dist\XLPro-Integration-0.18.0-Windows-x64.zip`. Extract the whole archive, then
+`dist\XLPro-Integration-0.18.1-Windows-x64.zip`. Extract the whole archive, then
 open `XLPro Integration.exe` inside its application directory. The archive
 includes the owned engine, SDK, CLI, runtime, license notices and optional
 installer; no separate old Assistant is needed.
@@ -58,7 +60,7 @@ installer; no separate old Assistant is needed.
 From this directory, open:
 
 ```powershell
-& ".\dist\hardened\0.18.0\XLPro Integration Evaluation-win32-x64\XLPro Integration.exe"
+& ".\dist\hardened\0.18.1\XLPro Integration Evaluation-win32-x64\XLPro Integration.exe"
 ```
 
 Keep the **entire application directory** together. The EXE requires its bundled
@@ -94,7 +96,7 @@ has not been positively qualified. No certificate discovery or signing is attemp
 Only when unsigned evaluation is allowed by organizational policy:
 
 ```powershell
-& ".\dist\hardened\0.18.0\XLPro Integration Evaluation-win32-x64\Install.ps1" -AllowUnsignedEvaluation
+& ".\dist\hardened\0.18.1\XLPro Integration Evaluation-win32-x64\Install.ps1" -AllowUnsignedEvaluation
 ```
 
 Do not bypass execution policy or Windows protections. Hashes detect corruption;
@@ -199,6 +201,19 @@ checked without decoding in the UI; this is not complete image-format validation
 Accepted sends reset consent and the local image copy; failure retains the draft
 without resending it. The shared engine conversation is not dossier-scoped.
 Only an explicitly selected response enters the displayed dossier's report draft.
+
+The debugger has two distinct, explicitly approved launch modes:
+`useStudy=false` starts only the selected workshop's Debug executable, without
+requiring or preparing any study. `useStudy=true` requires an attached study
+authorized for that send and prepares only its managed working copy, never the
+original. Both modes retain the workshop safety guard and per-action confirmation.
+`stopAtEntry=true` intentionally pauses before normal application startup; an
+absent application window at that point is not evidence of failed launch.
+Opening the bridge and reading its idle status neither launches XLPro4 nor takes
+over an existing manual debug session. Use the rebuilt package and restart the
+application to load corrected frozen-engine instructions; source edits do not
+change an already running engine. This correction does not establish a fix for
+the separate native workshop-opening failure.
 
 Independent native file reading/comparison needs no engine. UTF-8 text files are
 limited to 1 MiB; excerpts to 120 lines/16,000 characters; displayed differences to
@@ -806,6 +821,17 @@ The observed packaged runtime is Electron 45.1.0, Chromium 156.0.8078.49, Node
 inspection use the developer Node's SQLite, which can differ; consult the
 generated runtime report rather than inferring the desktop version from PATH.
 Automated coverage does not replace real task testing or certify production use.
+
+The 0.18.1 empty-study launch correction passed 258 unit tests, including a
+regression exercising eight Python policy and launch-contract cases, together
+with 204 browser checks and 230 diagnostic packaged checks. Both the exact
+hardened runtime and its isolated installed copy passed startup/restart and
+inspection refusal; all 827 installed runtime files were rehashed. The frozen
+agent instructions and debugger tool description are checked against the source
+constants inside the packaged executable. No model prompt, real profile,
+original study or live debugger launch is part of that automated qualification.
+The 0.18.0 archive is preserved unchanged. Real Assistant-controlled launch
+acceptance remains separate, as does the native workshop-opening issue.
 
 The 0.18.0 sign-in correction passed 257 unit tests, 204 browser checks and
 230 diagnostic packaged checks. Both the exact hardened executable and its
