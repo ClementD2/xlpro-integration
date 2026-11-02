@@ -97,7 +97,9 @@ class AgentDebugger:
             "folders": [{"path": str(self.root)}],
             "settings": {"xlproIntegration.engineHome": str(self.home),
                          "xlproIntegration.workshop": str(self.workshop),
-                         "xlproIntegration.sourcesRoot": str(self.root)},
+                         "xlproIntegration.sourcesRoot": str(self.root),
+                         "cmake.configureOnOpen": False,
+                         "cmake.useCMakePresets": "never"},
         })
         subprocess.Popen(
             [str(code), "--new-window", "--skip-add-to-recently-opened",

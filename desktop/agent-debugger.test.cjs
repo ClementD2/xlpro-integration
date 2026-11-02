@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-test("the agent policy and debugger preserve both approved study launch modes", () => {
+test("the debugger preserves approved launch modes and opens a quiet owned workspace", () => {
   const root = path.resolve(__dirname, "..");
   const result = spawnSync(path.join(root, ".engine-build", "venv", "Scripts", "python.exe"), [
     "-B", "-c", String.raw`
@@ -14,7 +14,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from agent_debugger import AgentDebugger
 import assistant_service
@@ -117,6 +117,60 @@ class LaunchContract(unittest.TestCase):
         self.debugger._copy_study.assert_not_called()
         self.debugger._call.assert_not_called()
 
+    def fake_code(self):
+        executable = self.debugger.home / "Programs" / "Microsoft VS Code" / "Code.exe"
+        executable.parent.mkdir(parents=True)
+        executable.write_text("Synthetic placeholder; never executed.", encoding="utf-8")
+        return executable
+
+    def test_new_bridge_workspace_suppresses_automatic_cmake_configuration(self):
+        executable = self.fake_code()
+        self.debugger._call.side_effect = [ValueError("Synthetic missing bridge"), {}]
+
+        def announce_bridge(*args, **kwargs):
+            self.debugger.descriptor.write_text("{}", encoding="utf-8")
+            return Mock()
+
+        with patch.dict("os.environ", {"LOCALAPPDATA": str(self.debugger.home)}), \
+                patch("agent_debugger.subprocess.Popen", side_effect=announce_bridge) as launch:
+            AgentDebugger._open(self.debugger)
+        workspace = json.loads(
+            (self.debugger.home / "XLPro4-local.code-workspace").read_text(encoding="utf-8"))
+        self.assertEqual(workspace["folders"], [{"path": str(self.debugger.root)}])
+        self.assertEqual(workspace["settings"], {
+            "xlproIntegration.engineHome": str(self.debugger.home),
+            "xlproIntegration.workshop": str(self.debugger.workshop),
+            "xlproIntegration.sourcesRoot": str(self.debugger.root),
+            "cmake.configureOnOpen": False,
+            "cmake.useCMakePresets": "never",
+        })
+        self.assertEqual(launch.call_args.args[0][0], str(executable))
+        self.assertIn("--new-window", launch.call_args.args[0])
+        self.assertEqual(self.debugger._call.call_count, 2)
+
+    def test_existing_bridge_is_reused_without_rewriting_its_workspace(self):
+        workspace = self.debugger.home / "XLPro4-local.code-workspace"
+        original = b"Synthetic existing workspace; do not overwrite."
+        workspace.write_bytes(original)
+        self.debugger._call.return_value = {"sessionActive": False}
+        with patch("agent_debugger.subprocess.Popen") as launch:
+            AgentDebugger._open(self.debugger)
+        launch.assert_not_called()
+        self.assertEqual(workspace.read_bytes(), original)
+        self.debugger._call.assert_called_once_with({"action": "status"})
+
+    def test_missing_bridge_still_times_out_instead_of_reporting_idle(self):
+        self.fake_code()
+        self.debugger._call.side_effect = ValueError("Synthetic missing bridge")
+        with patch.dict("os.environ", {"LOCALAPPDATA": str(self.debugger.home)}), \
+                patch("agent_debugger.subprocess.Popen") as launch, \
+                patch("agent_debugger.time.monotonic", side_effect=[0, 41]):
+            with self.assertRaisesRegex(ValueError, "40 secondes"):
+                AgentDebugger._open(self.debugger)
+        launch.assert_called_once()
+        self.debugger._call.assert_called_once_with({"action": "status"})
+        self.assertFalse(self.debugger.descriptor.exists())
+
 
 unittest.main()
 `
@@ -127,5 +181,5 @@ unittest.main()
   });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.match(result.stderr, /Ran 8 tests/);
+  assert.match(result.stderr, /Ran 11 tests/);
 });
