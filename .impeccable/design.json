@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-02T08:18:02.976+01:00",
+  "title": "Design System: XLPro Integration",
+  "extensions": {
+    "colorMeta": {
+      "canvas": { "role": "neutral", "displayName": "Canvas" },
+      "surface": { "role": "neutral", "displayName": "White surface" },
+      "ink": { "role": "secondary", "displayName": "Investigation slate / shared ink" },
+      "secondary": { "role": "neutral", "displayName": "Supporting slate" },
+      "line": { "role": "neutral", "displayName": "Structural line" },
+      "line-soft": { "role": "neutral", "displayName": "Quiet line" },
+      "gold": { "role": "primary", "displayName": "Tracking gold" },
+      "accent": { "role": "primary", "displayName": "Readable gold ink" },
+      "accent-hover": { "role": "primary", "displayName": "Gold hover" },
+      "accent-soft": { "role": "primary", "displayName": "Gold wash" },
+      "slate-hover": { "role": "secondary", "displayName": "Slate hover" },
+      "slate-soft": { "role": "secondary", "displayName": "Slate wash" },
+      "green": { "role": "tertiary", "displayName": "Evidence green" },
+      "green-soft": { "role": "tertiary", "displayName": "Evidence wash" },
+      "amber": { "role": "tertiary", "displayName": "Verification amber" },
+      "amber-soft": { "role": "tertiary", "displayName": "Verification wash" },
+      "danger": { "role": "tertiary", "displayName": "Failure red" },
+      "danger-soft": { "role": "tertiary", "displayName": "Failure wash" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Page and dossier heading", "purpose": "Fluid system display; narrow windows use 28px and 22ch." },
+      "headline": { "displayName": "Section heading", "purpose": "Primary work-area hierarchy." },
+      "title": { "displayName": "Local title", "purpose": "Evidence and local section headings." },
+      "body": { "displayName": "Operational body", "purpose": "French reading copy and inherited field typography." },
+      "label": { "displayName": "Operational label", "purpose": "Form labels, explanatory notes and secondary actions." },
+      "metadata": { "displayName": "Metadata", "purpose": "References, provenance, scope and state annotations." },
+      "source": { "displayName": "Source reference", "purpose": "Wrapping monospace references and technical content." }
+    },
+    "shadows": [
+      { "name": "modal-overlay", "value": "0 20px 70px #152b4540", "purpose": "Quick-switch dialog; routine working surfaces remain flat." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(.16, 1, .3, 1)", "purpose": "Shared button background-state easing." },
+      { "name": "control-transition", "value": "140ms", "purpose": "Button background-color transitions." },
+      { "name": "reduced-motion", "value": "none", "purpose": "Animations and transitions disabled; report jump avoids smooth scrolling." }
+    ],
+    "breakpoints": [
+      { "name": "compact-max", "value": "1320px" },
+      { "name": "stacked-max", "value": "1080px" },
+      { "name": "narrow-max", "value": "760px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Dashboard primary action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Tracking action with gold fill and slate text.",
+      "html": "<button class=\"ds-dashboard-primary\">Reprendre ce dossier <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" aria-hidden=\"true\"><path d=\"M5 12h14m-6-6 6 6-6 6\"/></svg></button>",
+      "css": ".ds-dashboard-primary{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:10px 16px;border:1px solid var(--gold,#dda318);border-radius:var(--radius,6px);background:var(--gold,#dda318);color:var(--ink,#243a52);font:600 14px/1.65 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color 140ms cubic-bezier(.16,1,.3,1)}.ds-dashboard-primary svg{width:18px;height:18px}.ds-dashboard-primary:hover{background:#edb632;border-color:#edb632}.ds-dashboard-primary:focus-visible{outline:3px solid #28709b;outline-offset:3px}.ds-dashboard-primary:disabled{opacity:.7;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-dashboard-primary{transition:none}}"
+    },
+    {
+      "name": "Assistant primary action",
+      "kind": "button",
+      "refersTo": "button-assistant",
+      "description": "Investigation action with slate fill and white text; permissions remain separate.",
+      "html": "<button class=\"ds-assistant-primary\">Activer l’Assistant intégré</button>",
+      "css": ".ds-assistant-primary{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:10px 16px;border:1px solid var(--ink,#243a52);border-radius:var(--radius,6px);background:var(--ink,#243a52);color:var(--surface,#fff);font:600 14px/1.65 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color 140ms cubic-bezier(.16,1,.3,1)}.ds-assistant-primary:hover{background:#354f69;border-color:#354f69}.ds-assistant-primary:focus-visible{outline:3px solid #28709b;outline-offset:3px}.ds-assistant-primary:disabled{opacity:.7;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-assistant-primary{transition:none}}"
+    },
+    {
+      "name": "Secondary action",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Shared bordered action; quiet uses this same styling.",
+      "html": "<button class=\"ds-secondary\">Lire un fichier texte…</button>",
+      "css": ".ds-secondary{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:10px 16px;border:1px solid #9aabb7;border-radius:var(--radius,6px);background:var(--surface,#fff);color:var(--ink,#243a52);font:600 14px/1.65 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;cursor:pointer;transition:background-color 140ms cubic-bezier(.16,1,.3,1)}.ds-secondary:hover{background:#edf2f5;border-color:var(--ink,#243a52)}.ds-secondary:focus-visible{outline:3px solid #28709b;outline-offset:3px}.ds-secondary:disabled{opacity:.7;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none}}"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Labelled, white operational field with shared visible focus.",
+      "html": "<label class=\"ds-field-label\" for=\"ds-dossier-title\">Titre du dossier<input class=\"ds-field\" id=\"ds-dossier-title\" type=\"text\"></label>",
+      "css": ".ds-field-label{display:grid;align-content:start;gap:8px;min-width:0;color:var(--secondary,#586b7c);font:13px/1.65 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-field{min-width:0;max-width:100%;min-height:44px;padding:10px 12px;border:1px solid #9aabb7;border-radius:var(--radius,6px);background:var(--surface,#fff);color:var(--ink,#243a52);font:14px/1.65 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-field:focus-visible{outline:3px solid #28709b;outline-offset:3px}.ds-field:disabled{background:var(--canvas,#f5f6f7);opacity:.7;cursor:not-allowed}"
+    },
+    {
+      "name": "Workspace navigation",
+      "kind": "nav",
+      "description": "Open text navigation with a workspace-colored current underline.",
+      "html": "<nav class=\"ds-workspaces\" aria-label=\"Espaces de travail\"><a class=\"ds-dashboard-link\" href=\"#dashboard\" aria-current=\"page\"><span>Dashboard<span class=\"ds-nav-description\">Organiser &amp; suivre</span></span></a><a class=\"ds-assistant-link\" href=\"#assistant\"><span>Assistant<span class=\"ds-nav-description\">Comprendre &amp; vérifier</span></span></a></nav>",
+      "css": ".ds-workspaces{display:flex;gap:24px;background:var(--surface,#fff);font-family:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-workspaces a{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 4px;color:var(--secondary,#586b7c);border-bottom:3px solid transparent;text-decoration:none;font-size:14px;font-weight:600;line-height:1.65}.ds-nav-description{display:block;font-size:12px;font-weight:400}.ds-workspaces a:hover{color:var(--ink,#243a52)}.ds-workspaces a[aria-current]{color:var(--ink,#243a52);border-bottom-color:var(--gold,#dda318)}.ds-workspaces .ds-assistant-link[aria-current]{border-bottom-color:var(--ink,#243a52)}.ds-workspaces a:focus-visible{outline:3px solid #28709b;outline-offset:3px}@media(max-width:760px){.ds-workspaces{width:100%;gap:20px}.ds-workspaces a{flex:1;gap:8px;min-height:58px}}@media(forced-colors:active){.ds-workspaces a[aria-current]{outline:2px solid Highlight;outline-offset:-2px}}"
+    },
+    {
+      "name": "Evidence state labels",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Non-interactive written states; color does not replace meaning.",
+      "html": "<span class=\"ds-badge ds-observed\">Dans l’exemple</span> <span class=\"ds-badge ds-hypothesis\">À vérifier</span> <span class=\"ds-badge\">Non exécuté</span>",
+      "css": ".ds-badge{display:inline-block;background:#edf2f6;color:var(--ink,#243a52);border-radius:4px;padding:4px 8px;font:600 12px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-observed{background:var(--green-soft,#eaf5ee);color:var(--green,#236449)}.ds-hypothesis{background:var(--amber-soft,#fff3d6);color:var(--amber,#805100)}@media(forced-colors:active){.ds-badge{border:1px solid CanvasText}}"
+    },
+    {
+      "name": "Next-step container",
+      "kind": "card",
+      "description": "Flat contextual grouping with a gold top rule, not an elevated card.",
+      "html": "<section class=\"ds-next-step\"><span class=\"ds-next-label\">Prochaine vérification</span><h2 class=\"ds-next-heading\">Reprendre le fil du dossier</h2><p class=\"ds-next-copy\">Garde le contexte pour avancer.</p></section>",
+      "css": ".ds-next-step{padding:24px;background:var(--accent-soft,#fff5dc);border-top:2px solid var(--gold,#dda318);margin-bottom:32px;color:var(--ink,#243a52);font:14px/1.65 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}.ds-next-label{font-weight:600}.ds-next-heading{font-size:22px;font-weight:650;line-height:1.4;letter-spacing:-.01em;max-width:40ch;margin:16px 0 0}.ds-next-copy{color:var(--secondary,#586b7c);margin:12px 0 20px;max-width:72ch}@media(max-width:760px){.ds-next-step{padding:20px}}"
+    },
+    {
+      "name": "Selected dossier in light rail",
+      "kind": "nav",
+      "description": "Reference-led dossier row with white selection on the light resource rail.",
+      "html": "<div class=\"ds-rail\"><button class=\"ds-dossier\" aria-current=\"true\"><span class=\"ds-reference\">Dossier</span><strong>Le suivi et ses preuves</strong><span class=\"ds-list-meta\">En cours</span></button></div>",
+      "css": ".ds-rail{padding:16px;background:#edf1f3}.ds-dossier{display:block;width:100%;text-align:left;padding:14px 12px;border:1px solid transparent;border-radius:var(--radius,6px);margin-bottom:4px;background:none;color:var(--ink,#243a52);font:14px/1.65 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;cursor:pointer}.ds-dossier:hover{background:#e2e8ec}.ds-dossier[aria-current]{background:var(--surface,#fff);border-color:#bac8d1}.ds-reference{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--secondary,#586b7c);font-variant-numeric:tabular-nums}.ds-dossier strong{display:block;font-size:14px;font-weight:600;line-height:1.5;margin-top:7px;overflow-wrap:anywhere}.ds-list-meta{display:flex;gap:8px;margin-top:12px;font-size:12px;color:var(--secondary,#586b7c)}.ds-dossier:focus-visible{outline:3px solid #28709b;outline-offset:3px}@media(forced-colors:active){.ds-dossier{border:1px solid CanvasText}.ds-dossier[aria-current]{outline:2px solid Highlight;outline-offset:-2px}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Connected engineering workspace",
+    "overview": "A light, task-first workspace connects a dossier, its investigation and a reviewed return. White working surfaces, a light resource rail and precise Windows system typography provide continuity without a decorative dashboard shell. Warm gold identifies tracking; slate identifies investigation. An original interlocking XL mark gives the tool its own identity.\n\nThis records the built replacement in `preview\\index.html`, `preview\\theme.css`, `preview\\app.js`, `preview\\assistant.js` and the two authored SVG assets. The user's pinned XLPro 400-inspired gold and XLPro 6300-inspired slate supersede seed da46015d and the discarded blue/midnight proposal. These are implementation colors, not certified corporate hexadecimal values. The mark is not an official Legrand logo or corporate endorsement. Design documentation does not qualify the unsigned evaluation for production or certify accessibility.",
+    "keyCharacteristics": [
+      "Light persistent resource rail and contextual, underlined workspace navigation.",
+      "Gold tracking actions and slate investigation actions on white working surfaces.",
+      "Unboxed registers, fine separators and a compact next-action panel.",
+      "System typography with distinct operational, metadata and source-reading roles.",
+      "Explicit permissions, keyboard focus, reduced motion and responsive window sizing."
+    ],
+    "rules": [
+      {
+        "name": "The Context Before Color Rule",
+        "body": "Pair semantic color with written state and an additional marker; observed evidence, hypotheses and proposals remain separately named.",
+        "section": "colors"
+      },
+      {
+        "name": "The Structural Depth Rule",
+        "body": "Use borders and tone for routine grouping; the modal is visibly more elevated than ordinary working surfaces.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do retain the original interlocking XL assets and the pinned gold/slate workspace distinction.",
+      "Do keep the desktop resource rail light and routine working surfaces flat.",
+      "Do preserve dossier identity, environment and written evidence states across workspaces.",
+      "Do retain explicit per-send permissions, distinct command approval and truthful save feedback.",
+      "Do retain visible keyboard focus, reduced-motion handling, bounded scroll regions and narrow-window collapse."
+    ],
+    "donts": [
+      "Don't restore the discarded blue/midnight identity or treat seed da46015d as the current direction.",
+      "Don't describe the authored mark or implementation colors as official, certified or corporately approved.",
+      "Don't imply that switching workspace, selecting a file or displaying a result grants access or proves durable success.",
+      "Don't replace written evidence states with color alone.",
+      "Don't turn fixture counts, incidental logo lettering metrics, helper-copy inconsistencies or unverified quality claims into system rules."
+    ]
+  }
+}

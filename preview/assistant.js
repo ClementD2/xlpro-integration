@@ -1,0 +1,289 @@
+"use strict";
+
+(function exposeOperationalAssistant() {
+  const memory = { connectionId: null, state: null, evidence: null, comparison: null, image: null, draft: "", failure: null };
+  let timer, mounted, resume, working = false, foreground = false, transcriptKey = "", decisionKey = "";
+  const escape = value => String(value ?? "").replace(/[&<>"']/g, character =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
+  const labels = { update: "Actualiser Sources et Data", configure: "Configurer", build: "Compiler",
+    test: "Compiler et tester", run: "Lancer XLPro4 local", debug: "Ouvrir le débogueur",
+    logs: "Nettoyer les anciens journaux", objects: "Nettoyer les objets de compilation" };
+  const errors = {
+    ENGINE_LOGIN_FAILED: "La connexion officielle n’a pas abouti. Vérifie la console et les droits de ton compte ; aucun message n’est envoyé automatiquement.",
+    ENGINE_LOGIN_BUSY: "Une connexion est déjà en cours. Termine ou ferme sa console avant de réessayer.",
+    ENGINE_NOT_INSTALLED: "Le moteur intégré manque dans cette installation. Conserve le dossier complet de l’application.",
+    ENGINE_START_FAILED: "Le moteur intégré n’a pas démarré. Aucune commande ni demande cloud n’a été exécutée.",
+    ENGINE_START_TIMEOUT: "Le moteur intégré n’a pas répondu dans le délai de démarrage.",
+    ENGINE_ALREADY_RUNNING: "Ce profil possède déjà un moteur actif. Attends sa fermeture ; aucun processus existant n’est repris ou tué.",
+    ENGINE_BUSY: "Le moteur intégré travaille encore. Attends sa fin avant de changer d’atelier.",
+    INVALID_WORKSHOP: "Sélectionne Build\\LocalDev avec Sources, Data, Develop.ps1, LocalSafety.ps1 et BuildDriver.cmd.",
+    ATELIER_NOT_CONNECTED: "Active l’Assistant intégré, ou relie explicitement un ancien moteur déjà lancé.",
+    ATELIER_UNAVAILABLE: "L’atelier ne répond pas. Vérifie son lancement ; aucune commande n’est relancée.",
+    ATELIER_AUTH_REQUIRED: "La session de l’atelier a expiré. Sélectionne à nouveau son fichier de session.",
+    INVALID_ATELIER_SESSION: "Ce fichier n’est pas une session locale valide de l’atelier.",
+    INVALID_ATELIER_REQUEST: "La demande est invalide. Vérifie le message et les autorisations choisies.",
+    ATELIER_BUSY: "Une demande est déjà en cours. Attends son résultat.",
+    ATELIER_TIMEOUT: "Le délai a expiré. L’opération peut avoir été reçue : actualise son état avant toute nouvelle demande.",
+    INVALID_ATELIER_RESPONSE: "Réponse de l’atelier invalide. Aucune réussite n’est présumée.",
+    STALE_ATELIER_DECISION: "Cette autorisation, proposition ou étude a changé. Actualise avant de décider.",
+    EVIDENCE_TOO_LARGE: "Fichier trop volumineux : texte limité à 1 Mio, image à 2 Mio, étude à 64 Mio.",
+    INVALID_IMAGE_FILE: "Sélectionne une image PNG ou JPEG de 2 Mio maximum, avec une signature de fichier reconnue.",
+    EVIDENCE_NOT_UTF8: "Ce fichier n’est pas un texte UTF-8 lisible. Aucune conversion implicite n’a été faite.",
+    EVIDENCE_FILE_CHANGED: "Le fichier a changé pendant sa lecture. Sélectionne la version souhaitée.",
+    LINKED_EVIDENCE_FILE: "Les liens et jonctions ne sont pas suivis. Sélectionne le fichier réel.",
+    INVALID_EVIDENCE_FILE: "Sélectionne un fichier texte pris en charge.",
+    ASSISTANT_ERROR: "L’opération n’a pas abouti. Vérifie les accès et actualise l’état ; rien n’est relancé automatiquement."
+  };
+  const node = (tag, text, className) => {
+    const element = document.createElement(tag); element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  };
+  const unmount = () => { clearTimeout(timer); mounted = null; resume = null; };
+
+  /** Mount a native-only operational workbench. Engine history remains separate from the selected dossier. */
+  function mount(region, desktop, record, onReport) {
+    unmount(); mounted = region; transcriptKey = ""; decisionKey = "";
+    region.innerHTML = `<section class="operational-assistant">
+      <div class="section-heading"><h2>Lectures et atelier opérationnel</h2><span id="atelier-status" role="status">Aucune connexion automatique</span></div>
+      <p>Les lectures ponctuelles restent locales. Ces lectures et la conversation du moteur sont communes à l’atelier, pas propres à ce dossier. Seul un retour explicitement relu rejoint son suivi.</p>
+      <div class="operational-actions"><button class="button primary" id="atelier-start">Activer l’Assistant intégré</button><button class="button" id="atelier-configure">Choisir l’atelier de compilation…</button><button class="button" data-local="read">Lire un fichier texte…</button><button class="button" data-local="compare">Comparer deux fichiers…</button><button class="button" id="atelier-connect">Relier un ancien moteur déjà lancé…</button><button class="text-link" id="atelier-disconnect" hidden>Déconnecter</button><button class="text-link" id="atelier-refresh" hidden>Actualiser l’état</button></div>
+      <p class="form-note">Le moteur Copilot et son SDK sont intégrés : aucun ancien Assistant ni Python à lancer. Le compte GitHub Copilot reste nécessaire. Sources, Data, les outils de compilation et VS Code C++ sont ceux de l’atelier choisi explicitement ; sans atelier, le chat seul reste disponible.</p><button class="text-link" id="atelier-login">Se connecter à GitHub Copilot…</button>
+      <p id="atelier-feedback" role="status"></p><p id="atelier-error" class="meeting-error" role="alert" hidden></p>
+      <section id="local-evidence" aria-label="Lecture locale et provenance" hidden></section>
+      <section id="local-comparison" aria-label="Comparaison locale" hidden></section>
+      <div id="atelier-connected" hidden>
+        <details class="operational-tools"><summary>Outils de compilation et maintenance de l’atelier</summary>
+        <details class="operational-diagnostics"><summary>État technique, versions, journaux et stockage</summary><pre id="atelier-diagnostics" tabindex="0"></pre></details>
+        <div class="operational-actions">${Object.entries(labels).map(([action, label]) => `<button class="button quiet" data-atelier-job="${action}">${label}</button>`).join("")}<button class="text-link" id="atelier-scan">Mesurer le stockage</button></div>
+        <p class="form-note">Chaque action est confirmée dans Windows. Une acceptation n’est pas une compilation réussie : consulte le résultat et les journaux. Les commandes utilisent les droits de ton compte, sans bac à sable.</p></details>
+        <div id="atelier-requests" aria-live="polite"></div><div id="atelier-proposals"></div>
+        <div class="operational-transcript" id="atelier-transcript" role="log" aria-label="Conversation de l’atelier" tabindex="0"></div>
+        <form id="atelier-chat" class="local-record-form">
+          <label class="wide">Ta demande<textarea name="text" rows="4" maxlength="5000" required>${escape(memory.draft)}</textarea></label>
+          <fieldset class="wide operational-consents"><legend>Accords pour cet envoi uniquement</legend>
+            <label><input type="checkbox" name="consent" required> J’autorise l’envoi à GitHub Copilot (traitement cloud).</label>
+            <label><input type="checkbox" name="allowSources"> Autoriser la lecture des sources de cet atelier.</label>
+            <label><input type="checkbox" name="allowData"> Autoriser la lecture des données catalogue de cet atelier.</label>
+            <label><input type="checkbox" name="allowStudy"> Autoriser la lecture partielle de l’étude jointe identifiée ci-dessous.</label>
+            <label><input type="checkbox" name="agentMode"> Mode agent : sources et catalogue doivent être autorisés ; chaque commande attend encore mon accord.</label>
+            <label><input type="checkbox" name="includeDiagnostic"> Inclure le diagnostic technique de l’atelier.</label>
+            <label><input type="checkbox" name="includeImage"> Envoyer aussi la copie d’image sélectionnée ci-dessous.</label>
+            <label><input type="checkbox" name="includeDossier"> Inclure les repères affichés du dossier ${escape(record.reference)} : titre, environnement et contour.</label>
+          </fieldset><div class="form-actions wide"><button class="button primary" type="submit">Envoyer à Copilot</button><button class="button quiet" type="button" id="atelier-study">Joindre une étude…</button><button class="text-link" type="button" id="atelier-clear-study">Retirer l’étude</button><button class="text-link" type="button" id="atelier-interrupt">Interrompre la demande</button></div>
+          <div class="form-actions wide"><button class="button quiet" type="button" id="atelier-image">Choisir une image…</button><button class="text-link" type="button" id="atelier-clear-image" hidden>Retirer l’image</button></div>
+          <p class="form-note wide" id="atelier-image-name">Aucune image sélectionnée. La sélection seule n’autorise pas son envoi.</p>
+          <p class="form-note wide" id="atelier-study-name">Aucune étude jointe.</p>
+          <div class="form-actions wide"><button class="text-link" type="reset">Effacer le brouillon</button><span class="form-note">Retire aussi l’image et les accords locaux, sans effacer la conversation.</span></div>
+        </form><div class="operational-actions"><button class="text-link" id="atelier-restore">Restaurer la dernière correction source…</button><button class="text-link" id="atelier-clear">Effacer la conversation de l’atelier…</button></div>
+      </div></section>`;
+    const $ = selector => region.querySelector(selector);
+    const feedback = message => { if (mounted === region) $("#atelier-feedback").textContent = message; };
+    const error = result => {
+      memory.failure = result;
+      if (mounted !== region) return;
+      $("#atelier-error").textContent = errors[result.code] || result.message || `Opération refusée (${result.code}).`;
+      $("#atelier-error").hidden = false;
+    };
+    const updateButtons = () => {
+      if (mounted !== region) return;
+      const connected = Boolean(memory.connectionId), busy = memory.state?.assistant?.busy;
+      $("#atelier-connected").hidden = !connected;
+      $("#atelier-connect").hidden = connected;
+      $("#atelier-disconnect").hidden = !connected;
+      $("#atelier-refresh").hidden = !connected;
+      region.querySelectorAll("button").forEach(button => { button.disabled = working || !desktop?.assistant; });
+      $("#atelier-chat").querySelectorAll("input,textarea").forEach(field => { field.disabled = foreground || busy; });
+      $("#atelier-chat button[type='submit']").disabled = working || !memory.state?.assistant?.available || busy;
+      $("#atelier-interrupt").hidden = !busy;
+      $("#atelier-restore").hidden = !memory.state?.assistant?.canRestore;
+      $("#atelier-clear-study").hidden = !memory.state?.assistant?.study;
+      $("#atelier-status").textContent = !desktop?.assistant ? "Disponible dans le logiciel Windows" : !connected ?
+        "Aucun moteur relié" : memory.state?.assistant?.requests?.length ? "Une décision t’attend" :
+          busy ? "Demande en cours dans l’atelier" : "Atelier relié · lecture de son état";
+    };
+    const showLocal = () => {
+      const evidence = memory.evidence;
+      $("#atelier-image-name").textContent = memory.image ?
+        `${memory.image.name} · ${memory.image.bytes} octets · SHA-256 ${memory.image.sha256}. Copie locale, non envoyée. Coche son accord d’envoi pour la transmettre avec ta demande.` :
+        "Aucune image sélectionnée. La sélection seule n’autorise pas son envoi.";
+      $("#atelier-clear-image").hidden = !memory.image;
+      $("#local-evidence").hidden = !evidence;
+      if (evidence) {
+        $("#local-evidence").innerHTML = `<h3>${escape(evidence.name)}</h3><p>Lecture ponctuelle · ${evidence.bytes} octets · ${evidence.lines} ligne(s) · ${escape(evidence.readAt)}.</p><p>SHA-256 <code>${escape(evidence.sha256)}</code></p><pre tabindex="0">${escape(evidence.excerpt)}</pre><p>${evidence.truncated ? "Extrait limité aux 120 premières lignes et 16 000 caractères. Le reste n’est pas affiché." : "Extrait complet."} Aucun diagnostic ni envoi cloud.</p>`;
+      }
+      const comparison = memory.comparison;
+      $("#local-comparison").hidden = !comparison;
+      if (comparison) {
+        $("#local-comparison").innerHTML = `<h3>Comparaison de deux fichiers</h3><p>A : ${escape(comparison.left.name)} · SHA-256 <code>${escape(comparison.left.sha256)}</code><br>B : ${escape(comparison.right.name)} · SHA-256 <code>${escape(comparison.right.sha256)}</code></p><p>${comparison.identicalBytes ? "Octets identiques." : `${comparison.changedLines} ligne(s) différente(s). Les octets diffèrent${!comparison.changedLines ? " : encodage, BOM ou fins de ligne à examiner" : ""}.`} Comparaison positionnelle, non sémantique : une insertion décale les lignes suivantes.</p><div class="comparison-table" tabindex="0"><table><thead><tr><th>Ligne</th><th>A</th><th>B</th></tr></thead><tbody>${comparison.rows.map(row => `<tr><th>${row.line}</th><td><pre>${escape(row.left ?? "[Ligne absente]")}</pre></td><td><pre>${escape(row.right ?? "[Ligne absente]")}</pre></td></tr>`).join("")}</tbody></table></div><p>${comparison.omittedRows} différence(s) supplémentaire(s) non affichée(s). Lignes affichées limitées à 500 caractères${comparison.rows.some(row => row.truncated) ? " ; certaines sont tronquées" : ""}. Aucune modification ni conclusion automatique sur la cause.</p>`;
+      }
+    };
+    const renderState = () => {
+      if (mounted !== region) return;
+      const state = memory.state, assistant = state?.assistant;
+      updateButtons();
+      if (!state) return;
+      $("#atelier-diagnostics").textContent = JSON.stringify({ repositories: state.repositories, repositoryError: state.repositoryError,
+        environment: state.environment, application: state.application, job: state.job, output: state.output,
+        runtime: state.runtime, storage: state.storage, storageBusy: state.storageBusy, storageError: state.storageError }, null, 2);
+      $("#atelier-study-name").textContent = assistant.study ?
+        `${assistant.study.name} · SHA-256 ${assistant.study.sha256} · lecture partielle uniquement après accord à l’envoi.` : "Aucune étude jointe.";
+      if (assistant.error) error({ code: "ATELIER_REJECTED", message: assistant.error });
+      const messagesKey = JSON.stringify(assistant.messages);
+      if (messagesKey !== transcriptKey) {
+        const transcript = $("#atelier-transcript");
+        const stick = transcript.scrollTop + transcript.clientHeight >= transcript.scrollHeight - 40;
+        transcript.replaceChildren(...assistant.messages.map(message => {
+          const article = node("article", "", "operational-message");
+          article.append(node("strong", message.role === "user" ? "Toi" : "Copilot"), node("p", message.text));
+          if (message.role === "assistant" && message.text.trim()) {
+            const button = node("button", "Préparer ce texte dans le retour de ce dossier", "text-link");
+            button.type = "button";
+            button.addEventListener("click", () => {
+              if (message.text.length > 4000) { error({ message: "La réponse dépasse 4 000 caractères. Rédige une synthèse dans le retour plutôt que de tronquer la preuve.", code: "REPORT_TOO_LARGE" }); return; }
+              onReport(message.text);
+              feedback("Texte placé dans le brouillon de retour du dossier affiché. Relis-le avant de le transmettre au suivi.");
+            });
+            article.append(button);
+          }
+          return article;
+        }));
+        if (stick) transcript.scrollTop = transcript.scrollHeight;
+        transcriptKey = messagesKey;
+      }
+      const key = JSON.stringify([assistant.requests, assistant.proposals]);
+      if (key !== decisionKey) {
+        const requests = $("#atelier-requests"); requests.replaceChildren();
+        for (const request of assistant.requests) {
+          const article = node("article", "", "operational-decision");
+          article.append(node("h3", request.title), node("pre", request.details));
+          const decide = payload => run({ operation: "decide", id: request.id, ...payload });
+          if (request.kind === "question") {
+            for (const choice of request.choices) {
+              const button = node("button", choice, "button"); button.addEventListener("click", () => decide({ answer: choice })); article.append(button);
+            }
+            if (request.allowFreeform || !request.choices.length) {
+              const label = node("label", "Ta réponse"), input = node("textarea", "");
+              input.maxLength = 6000; label.append(input);
+              const button = node("button", "Répondre", "button");
+              button.addEventListener("click", () => { if (input.value.trim()) decide({ answer: input.value }); else input.focus(); });
+              article.append(label, button);
+            }
+          } else {
+            const refuse = node("button", "Refuser", "button quiet"), approve = node("button", "Autoriser cette action une fois…", "button");
+            refuse.addEventListener("click", () => decide({ approved: false }));
+            approve.addEventListener("click", () => decide({ approved: true }));
+            article.append(refuse, approve, node("p", "Accord distinct de l’envoi cloud. Sans réponse, aucune autorisation. Une confirmation Windows précède tout accord positif."));
+          }
+          requests.append(article);
+        }
+        const proposals = $("#atelier-proposals"); proposals.replaceChildren();
+        for (const proposal of assistant.proposals) {
+          const article = node("article", "", "operational-decision");
+          article.append(node("h3", "Correction proposée · non appliquée"), node("code", proposal.path),
+            node("p", proposal.reason), node("pre", proposal.diff));
+          const apply = node("button", "Confirmer l’application de cette proposition…", "button");
+          apply.addEventListener("click", () => run({ operation: "apply", id: proposal.id }));
+          article.append(apply); proposals.append(article);
+        }
+        decisionKey = key;
+      }
+      updateButtons();
+    };
+    const refresh = async () => {
+      if (working || !memory.connectionId || mounted !== region) return;
+      working = true;
+      updateButtons();
+      try {
+        const result = await desktop.assistant({ operation: "refresh", connectionId: memory.connectionId });
+        if (!result.ok) { error(result); return; }
+        memory.state = result.state; renderState();
+        if (mounted === region) timer = setTimeout(refresh, 2000);
+      } catch {
+        error({ code: "ATELIER_UNAVAILABLE" });
+      } finally {
+        working = false; updateButtons();
+        if (mounted !== region) resume?.();
+      }
+    };
+    const run = async input => {
+      if (working || !desktop?.assistant) return;
+      clearTimeout(timer); working = true; foreground = true; memory.failure = null; updateButtons(); $("#atelier-error").hidden = true;
+      try {
+        if (input.operation === "loginEngine") feedback("Connexion officielle dans une console séparée. Termine ou ferme cette console ; aucun message n’est envoyé.");
+        const result = await desktop.assistant({ ...input, ...(memory.connectionId && !["read", "compare", "connect", "image", "startEngine", "configureEngine", "loginEngine"].includes(input.operation) ? { connectionId: memory.connectionId } : {}) });
+        if (!result.ok) {
+          if (result.code === "CANCELLED") feedback("Opération annulée. Aucune nouvelle demande transmise.");
+          else error(result);
+          return false;
+        }
+        if (result.connectionId) { memory.connectionId = result.connectionId; memory.state = result.state; }
+        if (input.operation === "disconnect") { memory.connectionId = null; memory.state = null; memory.image = null; }
+        if (result.evidence) memory.evidence = result.evidence;
+        if (result.comparison) memory.comparison = result.comparison;
+        if (result.image) memory.image = result.image;
+        if (input.operation === "send") {
+          memory.draft = ""; memory.image = null;
+          const currentChat = mounted?.querySelector("#atelier-chat");
+          if (currentChat) { currentChat.reset(); currentChat.elements.text.value = ""; delete currentChat.dataset.unsaved; }
+        }
+        showLocal(); renderState();
+        feedback(result.accepted ? "Demande acceptée par le moteur. Actualisation du résultat en cours ; ce n’est pas encore une réussite d’exécution." : "Opération terminée. Aucun envoi cloud implicite.");
+        return true;
+      } catch {
+        error({ code: "ATELIER_UNAVAILABLE" }); return false;
+      } finally {
+        working = false; foreground = false; updateButtons();
+        if (memory.connectionId && mounted === region) await refresh();
+        else if (mounted !== region) resume?.();
+      }
+    };
+    region.querySelectorAll("[data-local]").forEach(button => button.addEventListener("click", () => run({ operation: button.dataset.local })));
+    $("#atelier-connect").addEventListener("click", () => run({ operation: "connect" }));
+    $("#atelier-start").addEventListener("click", () => run({ operation: "startEngine" }));
+    $("#atelier-configure").addEventListener("click", () => run({ operation: "configureEngine" }));
+    $("#atelier-login").addEventListener("click", () => run({ operation: "loginEngine" }));
+    $("#atelier-disconnect").addEventListener("click", () => run({ operation: "disconnect" }));
+    $("#atelier-image").addEventListener("click", () => run({ operation: "image" }));
+    $("#atelier-clear-image").addEventListener("click", () => {
+      memory.image = null; chat.elements.includeImage.checked = false; showLocal();
+    });
+    $("#atelier-refresh").addEventListener("click", () => { clearTimeout(timer); refresh(); });
+    for (const [id, operation] of [["atelier-scan", "scan"], ["atelier-interrupt", "interrupt"], ["atelier-restore", "restore"],
+      ["atelier-clear", "clear"], ["atelier-study", "attachStudy"]]) $( `#${id}`).addEventListener("click", () => run({ operation }));
+    $("#atelier-clear-study").addEventListener("click", () => run({ operation: "clearStudy", studySha256: memory.state.assistant.study.sha256 }));
+    region.querySelectorAll("[data-atelier-job]").forEach(button => button.addEventListener("click", () => {
+      const action = button.dataset.atelierJob;
+      if (["logs", "objects"].includes(action) && !Number.isFinite(memory.state?.storage?.measuredAt)) {
+        error({ code: "MEASUREMENT_REQUIRED", message: "Mesure d’abord le stockage. La confirmation sera liée à cette mesure." }); return;
+      }
+      run({ operation: "job", action, ...(["logs", "objects"].includes(action) ? { preview: memory.state.storage.measuredAt } : {}) });
+    }));
+    const chat = $("#atelier-chat");
+    chat.addEventListener("reset", () => { memory.draft = ""; memory.image = null; showLocal(); });
+    chat.elements.text.addEventListener("input", () => { memory.draft = chat.elements.text.value; });
+    chat.addEventListener("submit", async event => {
+      event.preventDefault();
+      const flags = ["consent", "allowSources", "allowData", "allowStudy", "agentMode", "includeDiagnostic"];
+      const input = Object.fromEntries(flags.map(key => [key, chat.elements[key].checked]));
+      if (chat.elements.includeImage.checked) {
+        if (!memory.image) { error({ code: "INVALID_IMAGE_FILE" }); return; }
+        input.image = { mime: memory.image.mime, data: memory.image.data };
+      }
+      let text = chat.elements.text.value;
+      if (chat.elements.includeDossier.checked) text += `\n\nContexte déclaré du dossier : ${JSON.stringify({ reference: record.reference, title: record.title, scope: record.scope, contour: record.contour })}`;
+      if (input.allowStudy) input.studySha256 = memory.state.assistant.study?.sha256;
+      if (input.agentMode && (!input.allowSources || !input.allowData)) {
+        error({ code: "INVALID_ATELIER_REQUEST", message: "Le mode agent exige un accord explicite aux sources et au catalogue." }); return;
+      }
+      await run({ operation: "send", text, ...input });
+    });
+    resume = () => {
+      showLocal(); renderState(); updateButtons();
+      if (memory.failure) error(memory.failure);
+      if (memory.connectionId && desktop?.assistant && !working) refresh();
+    };
+    resume();
+  }
+  globalThis.XLProOperationalAssistant = Object.freeze({ mount, unmount });
+}());

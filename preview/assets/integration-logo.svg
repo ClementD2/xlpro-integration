@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 64" role="img" aria-labelledby="name">
+  <title id="name">XLPro Integration</title>
+  <path fill="#243a52" d="M5 10h10l12 16 12-16h10L33 32l16 22H39L27 38 15 54H5l16-22Z"/>
+  <path fill="#dda318" d="M45 10h9v35h9v9H45V39l5-7-5-7Z"/>
+  <text x="79" y="34" fill="#243a52" font-family="Segoe UI,Arial,sans-serif" font-size="29" font-weight="650" letter-spacing="-.8">XLPro</text>
+  <text x="81" y="52" fill="#586b7c" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-weight="600" letter-spacing="2.1">INTEGRATION</text>
+</svg>

@@ -1,0 +1,10 @@
+{
+  "name": "xlpro-workshop-agent-debugger",
+  "displayName": "XLPro4 workshop agent debugger",
+  "publisher": "xlpro-local",
+  "version": "0.0.1",
+  "engines": {"vscode": "^1.90.0"},
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "extensionDependencies": ["ms-vscode.cpptools"]
+}

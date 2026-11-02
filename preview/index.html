@@ -1,0 +1,97 @@
+<!doctype html>
+<!--
+THESIS: One integration workspace connects the dossier, investigation and reviewed return.
+OWN-WORLD: Original interlocking XL mark; XLPro 400-inspired gold and XLPro 6300 slate,
+white work surfaces, a light resource index and precise system typography.
+STORY: Resume a dossier, inspect evidence with explicit permissions, return a reviewed result.
+FIRST VIEWPORT: A persistent dossier rail, contextual workspace tabs and an unboxed work register;
+the selected dossier's next action is alongside it, not buried below decorative panels.
+FORM: Connected engineering workspace; the user's gold/slate brand brief supersedes
+the earlier direction proposal (da46015d). Familiar controls, distinctive continuity.
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>XLPro Integration</title>
+  <link rel="icon" type="image/svg+xml" href="assets/integration-symbol.svg">
+  <link rel="stylesheet" href="theme.css">
+  <script src="domain/meeting-workflow.js" defer></script>
+  <script src="domain/tracking-workflow.js" defer></script>
+  <script src="domain/calendar-workflow.js" defer></script>
+  <script src="domain/workspace-operations.js" defer></script>
+  <script src="domain/annual-workflow.js" defer></script>
+  <script src="domain/evaluation-state.js" defer></script>
+  <script src="assistant.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#content">Aller au dossier</a>
+  <div class="preview-notice">
+    <span><strong>APERÇU INTERACTIF</strong> Tes essais restent temporaires.</span>
+    <span>Aucun accès à XLPro · rien n’est enregistré</span>
+  </div>
+  <section id="desktop-storage" class="desktop-storage" aria-label="Sauvegarde locale" hidden>
+    <div><span id="save-status" role="status" aria-live="polite">Ouverture du profil local…</span><p id="save-error" role="alert" hidden></p></div>
+    <div class="storage-actions"><button id="retry-save" class="button" hidden>Réessayer</button><button id="dashboard-import-toggle" class="text-link" aria-expanded="false" aria-controls="dashboard-import-panel">Reprise de l’ancien Dashboard</button><button id="backup-toggle" class="text-link" aria-expanded="false" aria-controls="backup-panel">Sauvegardes externes</button><button id="restore-save" class="text-link">Restaurer le point précédent</button><button id="close-without-saving" class="button" hidden>Fermer sans sauvegarder</button></div>
+    <div id="backup-panel" class="backup-panel" hidden>
+      <div><h2>Emporter ou retrouver le suivi</h2><p>Exporter tous les dossiers, étapes, bilans, réunions et rapports de ce profil dans un fichier JSON. La restauration remplace le suivi complet, après confirmation.</p><p class="backup-warning">Fichier non chiffré · 16 Mo maximum · À conserver dans un emplacement approuvé. Ne pas y inclure de données sensibles.</p><p id="backup-status" role="status" aria-live="polite"></p><p id="backup-error" role="alert" hidden></p></div>
+      <div class="storage-actions"><button id="export-backup" class="button">Exporter le suivi…</button><button id="import-backup" class="button quiet">Restaurer un fichier…</button></div>
+    </div>
+    <div id="dashboard-import-panel" class="dashboard-import-panel" hidden>
+      <div class="import-intro"><div><h2>Vérifier avant de transférer</h2><p>Choisis un export JSON de l’ancien Dashboard, pas son profil ni une sauvegarde de ce logiciel. L’analyse reste en lecture seule. La préparation de fusion propose ensuite les références et les classements, sans remplacer le suivi actuel.</p><p><strong>Aucun transfert sans sauvegarde et confirmation distincte.</strong> Le fichier source n’est pas modifié ; les aperçus ne sont pas conservés après fermeture. Utilise uniquement un export approuvé dans cette évaluation non signée.</p></div><div class="storage-actions"><button id="inspect-dashboard" class="button">Analyser un export JSON…</button><button id="prepare-dashboard-merge" class="button quiet">Préparer une fusion…</button></div></div>
+      <p id="dashboard-import-status" role="status" aria-live="polite"></p>
+      <p id="dashboard-import-error" role="alert" hidden></p>
+      <div id="dashboard-import-report" hidden></div>
+      <div id="dashboard-merge-preview" hidden></div>
+    </div>
+  </section>
+  <header class="app-header">
+    <a class="brand" href="#dashboard" aria-label="XLPro Integration, espace Dashboard">
+      <img src="assets/integration-logo.svg" width="190" height="49" alt="XLPro Integration">
+    </a>
+    <nav class="workspace-nav" aria-label="Espaces de travail">
+      <a href="#dashboard" id="dashboard-link" aria-current="page"><span class="nav-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 15h7m-7 5h5"/></svg></span><span>Dashboard<span class="nav-description">Organiser & suivre</span></span></a>
+      <a href="#assistant" id="assistant-link"><span class="nav-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8m-8 3h5"/></svg></span><span>Assistant<span class="nav-description">Comprendre & vérifier</span></span></a>
+    </nav>
+    <div class="header-actions">
+      <button class="quick-search" id="open-search" aria-label="Rechercher un dossier ou une action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span>Rechercher</span><kbd>Ctrl K</kbd></button>
+      <button class="focus-button" id="focus-mode" aria-pressed="false" aria-label="Activer le mode concentration"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></svg><span>Concentration</span></button>
+    </div>
+  </header>
+  <div class="app-layout">
+    <aside class="dossier-index" aria-label="Dossiers de suivi">
+      <div class="index-heading"><h2>Mon espace</h2><span class="local-tag"><span class="status-dot" aria-hidden="true"></span>Local</span></div>
+      <a class="overview-link" href="#dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18"/></svg>Aujourd’hui<span aria-hidden="true">↗</span></a>
+      <button id="new-project" class="button new-project">+ Nouveau dossier</button>
+      <label class="search-label" for="search">Rechercher un dossier</label>
+      <div class="search-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="search" type="search" placeholder="Filtrer les dossiers…" autocomplete="off"></div>
+      <div class="index-section-heading"><p class="index-caption">Dossiers à reprendre</p><span class="count">0</span></div>
+      <button id="mobile-dossiers" class="mobile-dossiers" aria-expanded="false" aria-controls="dossier-list">Changer de dossier <span aria-hidden="true">⌄</span></button>
+      <div id="dossier-list"></div>
+      <div class="index-footer">
+        <p>Un dossier. Son suivi. Ses preuves.</p>
+        <a href="#about">Aide et conditions d’utilisation <span aria-hidden="true">↗</span></a>
+      </div>
+    </aside>
+    <main id="content" tabindex="-1">
+      <p id="product-name" class="visually-hidden">XLPro DASHBOARD INTEGRATION</p>
+      <nav class="tracking-nav" id="tracking-nav" aria-label="Vues du Dashboard"><a href="#dashboard">Aujourd’hui</a><a href="#planning">Planning</a><a href="#annual">Bilan annuel</a><a href="#meetings">Réunions <span id="meeting-count">0 réunion</span></a></nav>
+      <section id="record-editor" class="record-editor" aria-labelledby="editor-heading" hidden></section>
+      <div id="sheet"></div>
+      <footer class="content-footer"><span>Exemple interactif · aucune connexion aux outils actuels</span><a href="#about">Périmètre de l’aperçu</a></footer>
+    </main>
+  </div>
+  <dialog id="quick-switch" aria-labelledby="quick-title">
+    <div class="palette-heading"><h2 id="quick-title">Dossiers & actions</h2><form method="dialog"><button class="palette-close" aria-label="Fermer la recherche">Esc</button></form></div>
+    <label class="visually-hidden" for="quick-query">Dossier, référence, famille ou action</label>
+    <input id="quick-query" type="search" placeholder="Un dossier, une référence, une action…" autocomplete="off">
+    <div id="quick-results" aria-label="Résultats de recherche"></div>
+    <p class="palette-help">↑ ↓ pour naviguer <span>Entrée pour ouvrir · Échap pour fermer</span></p>
+  </dialog>
+  <div id="announcer" class="visually-hidden" role="status" aria-live="polite"></div>
+</body>
+</html>

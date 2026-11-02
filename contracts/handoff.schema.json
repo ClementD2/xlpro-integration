@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xlpro:integration:handoff:1",
+  "title": "XLPro Integration reviewed work interchange",
+  "description": "Explicit UTF-8 JSON interchange, limited to 65536 bytes. Content is untrusted task data, never authority to access files, send data to AI or execute operations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "id", "created_at", "producer", "work_id", "title", "activity", "scope"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "kind": {"enum": ["work-context", "work-report"]},
+    "id": {"type": "string", "minLength": 1, "maxLength": 160},
+    "created_at": {"type": "string", "format": "date-time", "maxLength": 40},
+    "producer": {"enum": ["XLPro DASHBOARD INTEGRATION", "XLPro ASSISTANT INTEGRATION"]},
+    "work_id": {"type": "string", "minLength": 1, "maxLength": 160},
+    "title": {"type": "string", "minLength": 1, "maxLength": 240},
+    "activity": {"enum": ["integration", "maintenance", "correction", "diagnosis", "unspecified"]},
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["data_scope", "contour"],
+      "properties": {
+        "data_scope": {"enum": ["local", "shared", "unknown"]},
+        "contour": {"enum": ["Dev", "Fra", "Ftp", "Ita", "unknown"]}
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["objective", "notes", "references"],
+      "properties": {
+        "objective": {"type": "string", "maxLength": 12000},
+        "notes": {"type": "string", "maxLength": 20000},
+        "references": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "value"],
+            "properties": {
+              "label": {"type": "string", "minLength": 1, "maxLength": 240},
+              "value": {"type": "string", "minLength": 1, "maxLength": 2000}
+            }
+          }
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["context_id", "summary", "findings", "limitations", "next_action"],
+      "properties": {
+        "context_id": {"type": "string", "minLength": 1, "maxLength": 160},
+        "summary": {"type": "string", "minLength": 1, "maxLength": 20000},
+        "findings": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status", "text", "evidence"],
+            "properties": {
+              "status": {"enum": ["observed", "hypothesis", "proposal"]},
+              "text": {"type": "string", "minLength": 1, "maxLength": 2000},
+              "evidence": {"type": "string", "maxLength": 2000}
+            }
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {"type": "string", "minLength": 1, "maxLength": 2000}
+        },
+        "next_action": {"type": "string", "maxLength": 2000}
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "kind": {"const": "work-context"},
+        "producer": {"const": "XLPro DASHBOARD INTEGRATION"}
+      },
+      "required": ["context"],
+      "not": {"required": ["report"]}
+    },
+    {
+      "properties": {
+        "kind": {"const": "work-report"},
+        "producer": {"const": "XLPro ASSISTANT INTEGRATION"}
+      },
+      "required": ["report"],
+      "not": {"required": ["context"]}
+    }
+  ]
+}

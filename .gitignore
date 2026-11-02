@@ -1,0 +1,30 @@
+node_modules/
+dist/
+desktop-test-results/
+.engine-build/
+__pycache__/
+*.py[cod]
+
+# Local data and selected migration files never belong in the source repository.
+/imports/
+/backups/
+/profiles/
+/Engine/
+/registre-suivi-*.json
+/*-registre-suivi-*.json
+/XLPro-avant-fusion-*.json
+/XLPro-Integration-*.json
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# Credentials, signing material and temporary design conversations stay local.
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+.impeccable/questions/

@@ -1,0 +1,31 @@
+{
+  "name": "xlpro-integration-evaluation",
+  "version": "0.17.0",
+  "private": true,
+  "author": "XLPro Integration contributors",
+  "license": "UNLICENSED",
+  "productName": "XLPro Integration Evaluation",
+  "description": "Isolated Windows evaluation of the linked XLPro integration workspaces",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test desktop/*.test.cjs preview/domain/*.test.js",
+    "package:win": "npm run build:brand && node desktop/package.mjs",
+    "package:hardened": "npm run build:brand && node desktop/package.mjs --hardened",
+    "build:brand": "node desktop/build-brand.mjs",
+    "build:engine": "node desktop/build-engine.mjs",
+    "test:desktop": "node desktop/smoke.cjs",
+    "test:hardened": "node desktop/hardened-smoke.cjs",
+    "test:browser": "node desktop/browser-smoke.cjs"
+  },
+  "devDependencies": {
+    "@github/copilot-win32-x64": "1.0.105",
+    "@electron/fuses": "2.1.3",
+    "@electron/packager": "20.3.0",
+    "electron": "45.1.0",
+    "playwright-core": "1.64.1"
+  },
+  "engines": {
+    "node": ">=24.14.0"
+  }
+}
