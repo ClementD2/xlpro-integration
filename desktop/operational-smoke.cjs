@@ -28,6 +28,7 @@ async function runOperationalChecks(context) {
   try {
     await page.locator("#assistant-link").click(); await onRoute(page, "assistant"); await saved(page);
     check("Opening Assistant never discovers an incumbent service or silently reads its conversation", engine.calls.length === 0);
+    await page.getByRole("button", { name: "Atelier", exact: true }).click();
     await dialogs([left]);
     await page.locator("[data-local='read']").click();
     await page.locator("#local-evidence").waitFor({ state: "visible" });
@@ -35,12 +36,14 @@ async function runOperationalChecks(context) {
       (await page.locator("#local-evidence").textContent()).includes("reference-A") &&
       await page.locator("#local-evidence code").textContent() !== "");
     await dialogs([left, right]);
-    await page.locator("[data-local='compare']").click();
+    await page.locator("[data-assistant-read='compare']").click();
     await page.locator("#local-comparison").waitFor({ state: "visible" });
     check("Actual native-picked file comparison reports both literal sides without modifying either file",
       (await page.locator("#local-comparison").textContent()).includes("reference-B") &&
       fs.readFileSync(left, "utf8").includes("reference-A") && fs.readFileSync(right, "utf8").includes("reference-B"));
     await dialogs([descriptor], 0);
+    await page.getByRole("button", { name: "Atelier", exact: true }).click();
+    await page.locator(".workbench-connection > summary").click();
     await page.locator("#atelier-connect").click();
     await page.waitForFunction(() => document.querySelector("#atelier-feedback").textContent.includes("annulée"));
     check("Native connection cancellation never authenticates or reads an engine", engine.calls.length === 0);
@@ -54,6 +57,22 @@ async function runOperationalChecks(context) {
     check("Connected and unavailable controls are actually hidden, not merely marked with an overridden hidden attribute",
       await page.locator("#atelier-connect").isHidden() && await page.locator("#atelier-clear-study").isHidden() &&
       await page.locator("#atelier-interrupt").isHidden() && await page.locator("#atelier-restore").isHidden());
+    engine.state.assistant.busy = true;
+    engine.state.assistant.phase = "création de session";
+    engine.state.assistant.activity = [{ text: "création de session", timestamp: 1793700000 }];
+    await page.locator("#atelier-refresh").click();
+    await page.waitForFunction(() => document.querySelector("#atelier-status").textContent.includes("création de session"));
+    check("A busy Assistant shows its actual SDK phase, not a fictional percentage",
+      (await page.locator("#atelier-status").textContent()).includes("création de session") &&
+      await page.locator("#atelier-chat [name='text']").isDisabled());
+    check("The last actual engine event is timestamped without claiming continuous progress",
+      (await page.locator("#atelier-activity").textContent()).includes("création de session") &&
+      (await page.locator("#atelier-activity").textContent()).includes("n’atteste pas une progression continue"));
+    engine.state.assistant.busy = false;
+    engine.state.assistant.phase = null;
+    engine.state.assistant.activity = [];
+    await page.locator("#atelier-refresh").click();
+    await page.waitForFunction(() => !document.querySelector("#atelier-chat [name='text']").disabled);
     await page.locator("#atelier-chat [name='text']").fill("Private synthetic draft - never sent");
     await page.locator("#dashboard-link").click();
     check("An unsent operational draft is guarded without forcing cloud disclosure",
@@ -78,6 +97,7 @@ async function runOperationalChecks(context) {
       engine.calls.every(row => row.endpoint !== "/api/chat/send"));
     await page.locator("#atelier-chat [name='consent']").check();
     await page.locator("#atelier-chat [name='includeImage']").check();
+    await page.locator(".consent-disclosure").evaluate(element => { element.open = false; });
     engine.delays["/api/state"] = 400;
     await send.click();
     await page.waitForFunction(() => !document.querySelector("#atelier-chat [name='text']").disabled);
@@ -123,10 +143,10 @@ async function runOperationalChecks(context) {
     check("Explicit refusal reaches only the current pending request",
       engine.calls.find(row => row.endpoint === "/api/chat/decide").payload.approved === false);
     const jobBefore = engine.calls.filter(row => row.endpoint === "/api/action").length;
-    check("Technical jobs remain secondary while explicit per-send agreements stay visible",
+    check("Technical jobs are directly available in the separate workshop panel without granting permission",
       !await page.locator("[data-atelier-job='build']").isVisible() &&
-      await page.locator(".operational-consents").isVisible());
-    await page.locator(".operational-tools > summary").click();
+      await page.locator(".consent-disclosure > summary").isVisible());
+    await page.getByRole("button", { name: "Atelier", exact: true }).click();
     await dialogs([], 0);
     await page.locator("[data-atelier-job='build']").click();
     await page.waitForFunction(() => document.querySelector("#atelier-feedback").textContent.includes("annulée"));
@@ -138,13 +158,14 @@ async function runOperationalChecks(context) {
     check("Accepted jobs are not represented as a successful build without an engine exit result",
       (await page.locator("#atelier-feedback").textContent()).includes("pas encore une réussite"));
     await page.locator("#search").fill(await page.locator(".sheet-header .reference-badge").textContent());
-    await page.locator("#operational-assistant").scrollIntoViewIfNeeded();
+    await page.locator("#atelier-transcript").scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(resultsDirectory, "desktop-operational-assistant.png"), fullPage: true });
     await getApplication().evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setSize(840, 1000); });
     check("Operational controls and consent text fit a narrow native window",
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await page.screenshot({ path: path.join(resultsDirectory, "desktop-operational-assistant-narrow.png"), fullPage: true });
     await getApplication().evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setSize(1440, 1000); });
+    if (!await page.locator(".workbench-connection").evaluate(element => element.open)) await page.locator(".workbench-connection > summary").click();
     await page.locator("#atelier-disconnect").click();
     await page.locator("#atelier-connected").waitFor({ state: "hidden" });
     check("Disconnect forgets credentials without shutting down the external engine",

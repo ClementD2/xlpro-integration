@@ -30,6 +30,14 @@ const server = http.createServer((request, response) => {
     browser = await chromium.launch({ channel: "msedge", headless: true });
     const page = await browser.newPage();
     const origin = `http://127.0.0.1:${server.address().port}/`;
+    if (process.argv.includes("--daily")) {
+      const { default: verifyDailyWorkbench } = await import(pathToFileURL(path.join(root, "preview", "daily-workbench-check.mjs")));
+      const screenshotDirectory = path.join(root, "desktop-test-results", "browser");
+      fs.mkdirSync(screenshotDirectory, { recursive: true });
+      const result = await verifyDailyWorkbench(page, { baseUrl: `${origin}?examples=qualification`, screenshotDirectory });
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    }
     const emptyChecks = [];
     const emptyErrors = [];
     const onEmptyError = error => emptyErrors.push(error.message);
@@ -95,6 +103,10 @@ const server = http.createServer((request, response) => {
     result.checks.push(...mergeResult.checks);
     result.passed += emptyChecks.length;
     result.checks.push(...emptyChecks);
+    const { default: verifyDailyWorkbench } = await import(pathToFileURL(path.join(root, "preview", "daily-workbench-check.mjs")));
+    const dailyResult = await verifyDailyWorkbench(page, { baseUrl: `${origin}?examples=qualification`, screenshotDirectory });
+    result.passed += dailyResult.passed;
+    result.checks.push(...dailyResult.checks);
     const { default: verifyAuthentication } = await import(pathToFileURL(path.join(root, "preview", "authentication-check.mjs")));
     const authenticationResult = await verifyAuthentication(page, { baseUrl: origin });
     result.passed += authenticationResult.passed;

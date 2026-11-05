@@ -97,6 +97,7 @@ const restoreConfirm = async () => {
     await page.locator("#assistant-link").click();
     await onRoute(page, "assistant");
     const report = "Évaluation persistante — <script>texte inerte</script>";
+    if (await page.locator("#assistant-return-panel").isHidden()) await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
     await page.locator("#report").fill(report);
     await page.getByRole("button", { name: "Voir ce retour dans le Dashboard" }).click();
     await onRoute(page, "dossier");
@@ -119,6 +120,7 @@ const restoreConfirm = async () => {
     await page.locator("#assistant-link").click();
     await onRoute(page, "assistant");
     const closingDraft = `${report}\nBrouillon saisi juste avant la fermeture.`;
+    if (await page.locator("#assistant-return-panel").isHidden()) await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
     await page.locator("#report").fill(closingDraft);
     await close();
 
@@ -158,6 +160,7 @@ const restoreConfirm = async () => {
     await page.locator("#assistant-link").click();
     await onRoute(page, "assistant");
     const unsavedDraft = "Cette version doit rester dans la fenêtre en cas de conflit.";
+    if (await page.locator("#assistant-return-panel").isHidden()) await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
     await page.locator("#report").fill(unsavedDraft);
     await page.locator("#save-error").waitFor({ state: "visible" });
     check("Conflict UI preserves the unsaved draft and explains the failed overwrite",
@@ -302,6 +305,7 @@ const restoreConfirm = async () => {
     await onRoute(page, "assistant");
     check("Custom Assistant workspace does not fabricate evidence",
       await page.locator(".evidence-entry").count() === 0);
+    if (await page.locator("#assistant-return-panel").isHidden()) await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
     await page.locator("#report").fill("Synthèse manuelle du dossier créé dans le logiciel.");
     await page.locator("#return-report").click();
     await onRoute(page, "dossier");

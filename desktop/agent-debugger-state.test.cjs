@@ -7,10 +7,10 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { EventEmitter } = require("node:events");
 
-function bridgeFixture() {
+function bridgeFixture(customRequest = async () => undefined) {
   const handlers = {};
   let descriptor;
-  const session = { name: "XLPro4 workshop agent", type: "cppvsdbg" };
+  const session = { name: "XLPro4 workshop agent", type: "cppvsdbg", customRequest };
   const vscode = {
     workspace: { getConfiguration: () => ({ get: key => ({
       engineHome: "C:\\synthetic\\home", workshop: "C:\\synthetic\\Build\\LocalDev",
@@ -34,27 +34,54 @@ function bridgeFixture() {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "engine", "AgentDebugger", "extension.js"), "utf8"), sandbox);
   sandbox.exports.activate({ subscriptions: [] });
   const tracker = handlers.factory.createDebugAdapterTracker(session);
-  const snapshot = () => new Promise(resolve => {
+  const requestAction = payload => new Promise(resolve => {
     const request = new EventEmitter();
     Object.assign(request, {
       method: "POST", url: "/debug", setTimeout() {},
       headers: { host: "127.0.0.1:43210", authorization: `Bearer ${descriptor.token}` }
     });
+    let code;
     handlers.request(request, {
-      writeHead: code => assert.equal(code, 200),
-      end: body => resolve(JSON.parse(body).result)
+      writeHead: value => { code = value; },
+      end: body => resolve({ code, body: JSON.parse(body) })
     });
-    request.emit("data", Buffer.from('{"action":"status"}'));
+    request.emit("data", Buffer.from(JSON.stringify(payload)));
     request.emit("end");
   });
   return {
-    tracker, snapshot,
+    tracker, requestAction,
+    snapshot: async () => {
+      const response = await requestAction({ action: "status" });
+      assert.equal(response.code, 200);
+      return response.body.result;
+    },
     start: () => handlers.start(session),
     stop: () => tracker.onDidSendMessage({ type: "event", event: "stopped", body: { threadId: 123, reason: "entry" } }),
     terminate: () => handlers.terminate(session),
     otherTermination: () => handlers.terminate({ name: "unrelated", type: "cppvsdbg" })
   };
 }
+
+for (const action of ["pause", "continue", "next", "stepIn", "stepOut"]) {
+  test(`a bodyless DAP ${action} acknowledgement preserves observed status without serialization failure`, async () => {
+    const fixture = bridgeFixture();
+    fixture.start();
+    const response = await fixture.requestAction({ action, arguments: {} });
+    assert.equal(response.code, 200);
+    assert.equal(response.body.result.acknowledged, true);
+    assert.equal(response.body.result.action, action);
+    assert.equal(response.body.result.status.stopped, false);
+    assert.equal(response.body.result.status.reason, null);
+  });
+}
+
+test("a missing debugger read result is an explicit error, not an empty success", async () => {
+  const fixture = bridgeFixture();
+  fixture.start();
+  const response = await fixture.requestAction({ action: "threads", arguments: {} });
+  assert.equal(response.code, 409);
+  assert.match(response.body.error, /returned no result/);
+});
 
 for (const transition of ["continued", "exited", "adapterExit", "terminated"]) {
   test(`the real debugger bridge clears stop metadata after ${transition}`, async () => {

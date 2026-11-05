@@ -1,7 +1,7 @@
 "use strict";
 
 (function exposeOperationalAssistant() {
-  const memory = { connectionId: null, state: null, evidence: null, comparison: null, image: null, draft: "", failure: null, pending: null, feedbackState: null, refreshFailure: null };
+  const memory = { connectionId: null, state: null, evidence: null, comparison: null, image: null, draft: "", failure: null, pending: null, feedbackState: null, refreshFailure: null, scrollTop: 0, followMessages: true };
   let timer, mounted, resume, working = false, foreground = false, transcriptKey = "", decisionKey = "";
   const escape = value => String(value ?? "").replace(/[&<>"']/g, character =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
@@ -41,28 +41,45 @@
     if (className) element.className = className;
     return element;
   };
-  const unmount = () => { clearTimeout(timer); mounted = null; resume = null; };
+  const unmount = () => {
+    clearTimeout(timer);
+    const transcript = mounted?.querySelector("#atelier-transcript");
+    if (transcript) {
+      memory.scrollTop = transcript.scrollTop;
+      memory.followMessages = transcript.scrollTop + transcript.clientHeight >= transcript.scrollHeight - 40;
+    }
+    mounted = null; resume = null;
+  };
 
   /** Mount a native-only operational workbench. Engine history remains separate from the selected dossier. */
   function mount(region, desktop, record, onReport) {
     unmount(); mounted = region; transcriptKey = ""; decisionKey = "";
     region.innerHTML = `<section class="operational-assistant">
-      <div class="section-heading"><h2>Lectures et atelier opérationnel</h2><span id="atelier-status" role="status">Aucune connexion automatique</span></div>
-      <p>Les lectures ponctuelles restent locales. Ces lectures et la conversation du moteur sont communes à l’atelier, pas propres à ce dossier. Seul un retour explicitement relu rejoint son suivi.</p>
-      <div class="operational-actions"><button class="button primary" id="atelier-start">Activer l’Assistant intégré</button><button class="button" id="atelier-configure">Choisir l’atelier de compilation…</button><button class="button" data-local="read">Lire un fichier texte…</button><button class="button" data-local="compare">Comparer deux fichiers…</button><button class="button" id="atelier-connect">Relier un ancien moteur déjà lancé…</button><button class="text-link" id="atelier-disconnect" hidden>Déconnecter</button><button class="text-link" id="atelier-refresh" hidden>Actualiser l’état</button></div>
-      <p class="form-note">Le moteur Copilot et son SDK sont intégrés : aucun ancien Assistant ni Python à lancer. Le compte GitHub Copilot reste nécessaire. Sources, Data, les outils de compilation et VS Code C++ sont ceux de l’atelier choisi explicitement ; sans atelier, le chat seul reste disponible.</p><button class="text-link" id="atelier-login">Se connecter à GitHub Copilot…</button>
-      <p id="atelier-feedback" role="status"></p><p id="atelier-error" class="meeting-error" role="alert" hidden></p>
-      <section id="local-evidence" aria-label="Lecture locale et provenance" hidden></section>
-      <section id="local-comparison" aria-label="Comparaison locale" hidden></section>
-      <div id="atelier-connected" hidden>
-        <details class="operational-tools"><summary>Outils de compilation et maintenance de l’atelier</summary>
+      <div class="workbench-toolbar"><span id="atelier-status" role="status">Aucune connexion automatique</span>
+        <div class="operational-actions"><button class="button primary" id="atelier-start">Activer l’Assistant intégré</button><button class="text-link" id="atelier-login">Se connecter à GitHub Copilot…</button><button class="text-link" id="atelier-refresh" hidden>Actualiser l’état</button></div>
+      </div>
+      <div class="workbench-notices"><p id="atelier-feedback" role="status"></p><p id="atelier-activity" class="form-note" hidden></p><p id="atelier-error" class="meeting-error" role="alert" hidden></p></div>
+      <aside id="atelier-tools-panel" class="atelier-side-panel" aria-label="Atelier et commandes locales" tabindex="-1">
+        <div class="assistant-panel-heading"><h2>Atelier</h2><button class="text-link" type="button" data-close-tools>Fermer le panneau</button></div>
+        <p class="form-note">L’atelier est commun à la conversation. Le dossier affiché ne lui accorde aucun accès.</p>
+        <div class="operational-actions"><button class="button" id="atelier-configure">Choisir l’atelier de compilation…</button><button class="button" data-local="read">Lire un fichier texte…</button><button class="button" data-local="compare">Comparer deux fichiers…</button></div>
+        <section id="atelier-job-tools" hidden><h3>Développer et vérifier</h3>
+        <div class="operational-actions">${["debug", "build", "configure", "run"].map(action => `<button class="button" data-atelier-job="${action}">${labels[action]}</button>`).join("")}</div>
+        <p class="form-note">Chaque action attend sa confirmation Windows. Ouvrir VS Code ne lance pas XLPro. Une commande acceptée n’est pas encore une réussite.</p>
+        <details class="operational-tools"><summary>Tests, mises à jour et maintenance</summary>
         <details class="operational-diagnostics"><summary>État technique, versions, journaux et stockage</summary><pre id="atelier-diagnostics" tabindex="0"></pre></details>
-        <div class="operational-actions">${Object.entries(labels).map(([action, label]) => `<button class="button quiet" data-atelier-job="${action}">${label}</button>`).join("")}<button class="text-link" id="atelier-scan">Mesurer le stockage</button></div>
-        <p class="form-note">Chaque action est confirmée dans Windows. Une acceptation n’est pas une compilation réussie : consulte le résultat et les journaux. Les commandes utilisent les droits de ton compte, sans bac à sable.</p></details>
-        <div id="atelier-requests" aria-live="polite"></div><div id="atelier-proposals"></div>
-        <div class="operational-transcript" id="atelier-transcript" role="log" aria-label="Conversation de l’atelier" tabindex="0"></div>
+        <div class="operational-actions">${["test", "update", "logs", "objects"].map(action => `<button class="button quiet" data-atelier-job="${action}">${labels[action]}</button>`).join("")}<button class="text-link" id="atelier-scan">Mesurer le stockage</button></div>
+        <p class="form-note">Les commandes utilisent les droits de ton compte, sans bac à sable. Le nettoyage exige une mesure préalable.</p></details></section>
+        <details class="workbench-connection"><summary>Connexion et historique</summary><p class="form-note">Le moteur et son SDK sont intégrés. Le compte Copilot reste nécessaire. Sources, Data, compilation et VS Code C++ dépendent de l’atelier choisi ; le chat peut fonctionner sans atelier.</p><div class="operational-actions"><button class="button" id="atelier-connect">Relier un ancien moteur déjà lancé…</button><button class="text-link" id="atelier-disconnect" hidden>Déconnecter</button><button class="text-link" id="atelier-restore">Restaurer la dernière correction source…</button><button class="text-link" id="atelier-clear">Effacer la conversation de l’atelier…</button></div></details>
+        <section id="local-evidence" aria-label="Lecture locale et provenance" hidden></section>
+        <section id="local-comparison" aria-label="Comparaison locale" hidden></section>
+      </aside>
+      <section id="atelier-offline" class="atelier-offline"><h2>Ton travail, au centre.</h2><p>Active l’Assistant pour retrouver la conversation de cet atelier. Aucun envoi n’est automatique.</p><p class="form-note">Pour une lecture sans Copilot, ouvre « Preuves ». Pour compiler ou ouvrir VS Code, ouvre « Atelier ».</p></section>
+      <div id="atelier-connected" class="atelier-conversation" hidden>
+        <div class="atelier-conversation-scroll" id="atelier-transcript" role="log" aria-label="Conversation de l’atelier" tabindex="0"><div class="operational-transcript"></div></div>
+        <div class="atelier-decisions"><div id="atelier-requests" aria-live="polite"></div><div id="atelier-proposals"></div></div>
         <form id="atelier-chat" class="local-record-form">
-          <label class="wide">Ta demande<textarea name="text" rows="4" maxlength="5000" required>${escape(memory.draft)}</textarea></label>
+          <div class="composer-toolbar"><details class="consent-disclosure"><summary id="atelier-consent-summary">Accords pour cet envoi · aucun</summary>
           <fieldset class="wide operational-consents"><legend>Accords pour cet envoi uniquement</legend>
             <label><input type="checkbox" name="consent" required> J’autorise l’envoi à GitHub Copilot (traitement cloud).</label>
             <label><input type="checkbox" name="allowSources"> Autoriser la lecture des sources de cet atelier.</label>
@@ -72,14 +89,22 @@
             <label><input type="checkbox" name="includeDiagnostic"> Inclure le diagnostic technique de l’atelier.</label>
             <label><input type="checkbox" name="includeImage"> Envoyer aussi la copie d’image sélectionnée ci-dessous.</label>
             <label><input type="checkbox" name="includeDossier"> Inclure les repères affichés du dossier ${escape(record.reference)} : titre, environnement et contour.</label>
-          </fieldset><div class="form-actions wide"><button class="button primary" type="submit">Envoyer à Copilot</button><button class="button quiet" type="button" id="atelier-study">Joindre une étude…</button><button class="text-link" type="button" id="atelier-clear-study">Retirer l’étude</button><button class="text-link" type="button" id="atelier-interrupt">Interrompre la demande</button><button class="text-link" type="button" id="atelier-show-request" hidden>Voir la demande en attente</button></div>
-          <div class="form-actions wide"><button class="button quiet" type="button" id="atelier-image">Choisir une image…</button><button class="text-link" type="button" id="atelier-clear-image" hidden>Retirer l’image</button></div>
+          </fieldset></details><button class="text-link" type="button" id="atelier-study">Joindre une étude…</button><button class="text-link" type="button" id="atelier-image">Choisir une image…</button><button class="text-link" type="button" id="atelier-clear-study">Retirer l’étude</button><button class="text-link" type="button" id="atelier-clear-image" hidden>Retirer l’image</button></div>
+          <label class="wide composer-input"><span class="visually-hidden">Ta demande</span><textarea name="text" rows="2" maxlength="5000" required placeholder="Ta demande à Copilot…">${escape(memory.draft)}</textarea></label>
+          <div class="form-actions wide composer-actions"><button class="button primary" type="submit">Envoyer à Copilot</button><button class="text-link" type="button" id="atelier-interrupt">Interrompre la demande</button><button class="text-link" type="button" id="atelier-show-request" hidden>Voir la demande en attente</button><button class="text-link" type="button" id="atelier-latest" hidden>Nouveaux messages ↓</button><button class="text-link" type="reset">Effacer le brouillon</button></div>
+          <details class="composer-attachments"><summary>Pièces jointes et empreintes</summary>
           <p class="form-note wide" id="atelier-image-name">Aucune image sélectionnée. La sélection seule n’autorise pas son envoi.</p>
           <p class="form-note wide" id="atelier-study-name">Aucune étude jointe.</p>
-          <div class="form-actions wide"><button class="text-link" type="reset">Effacer le brouillon</button><span class="form-note">Retire aussi l’image et les accords locaux, sans effacer la conversation.</span></div>
-        </form><div class="operational-actions"><button class="text-link" id="atelier-restore">Restaurer la dernière correction source…</button><button class="text-link" id="atelier-clear">Effacer la conversation de l’atelier…</button></div>
+          </details>
+        </form>
       </div></section>`;
-    const $ = selector => region.querySelector(selector);
+    const workspace = region.closest(".assistant-workspace");
+    const $ = selector => region.querySelector(selector) || workspace?.querySelector(selector);
+    const panel = value => region.dispatchEvent(new CustomEvent("assistant-panel", { bubbles: true, detail: value }));
+    const evidenceHost = workspace?.querySelector("#assistant-evidence-readings");
+    if (evidenceHost) evidenceHost.append($("#local-evidence"), $("#local-comparison"));
+    $("#atelier-tools-panel").hidden = Boolean(workspace);
+    $("#assistant-evidence-panel")?.setAttribute("tabindex", "-1");
     const feedback = message => { if (mounted === region) $("#atelier-feedback").textContent = message; };
     const error = result => {
       memory.failure = result;
@@ -95,11 +120,19 @@
       if (mounted !== region) return;
       const connected = Boolean(memory.connectionId), busy = memory.state?.assistant?.busy;
       $("#atelier-connected").hidden = !connected;
+      $("#atelier-start").hidden = connected;
+      $("#atelier-offline").hidden = connected;
+      $("#atelier-job-tools").hidden = !connected;
       $("#atelier-connect").hidden = connected;
       $("#atelier-disconnect").hidden = !connected;
       $("#atelier-refresh").hidden = !connected;
       $("#atelier-show-request").hidden = !connected || !memory.state?.assistant?.requests?.length;
       region.querySelectorAll("button").forEach(button => { button.disabled = working || !desktop?.assistant; });
+      workspace?.querySelectorAll("[data-assistant-read]").forEach(button => {
+        button.disabled = working || !desktop?.assistant;
+        button.title = working ? "Attends la fin de l’opération en cours." :
+          !desktop?.assistant ? "Lecture disponible dans le logiciel Windows." : "";
+      });
       $("#atelier-chat").querySelectorAll("input,textarea").forEach(field => { field.disabled = foreground || busy; });
       $("#atelier-chat button[type='submit']").disabled = working || !memory.state?.assistant?.available || busy;
       $("#atelier-interrupt").hidden = !busy;
@@ -107,7 +140,7 @@
       $("#atelier-clear-study").hidden = !memory.state?.assistant?.study;
       $("#atelier-status").textContent = !desktop?.assistant ? "Disponible dans le logiciel Windows" : !connected ?
         "Aucun moteur relié" : memory.state?.assistant?.requests?.length ? "Une décision t’attend" :
-          busy ? "Demande en cours dans l’atelier" : "Atelier relié · lecture de son état";
+          busy ? `Demande en cours dans l’atelier${memory.state?.assistant?.phase ? ` · ${memory.state.assistant.phase}` : ""}` : "Atelier relié · lecture de son état";
     };
     const showLocal = () => {
       const evidence = memory.evidence;
@@ -170,6 +203,12 @@
       const state = memory.state, assistant = state?.assistant;
       updateButtons();
       if (!state) return;
+      const lastActivity = assistant.activity?.at(-1);
+      const activityTime = lastActivity && Number.isFinite(lastActivity.timestamp) ?
+        new Date(lastActivity.timestamp * 1000) : null;
+      $("#atelier-activity").hidden = !lastActivity;
+      $("#atelier-activity").textContent = lastActivity ?
+        `Dernier événement moteur${activityTime && Number.isFinite(activityTime.getTime()) ? ` à ${activityTime.toLocaleTimeString("fr-FR")}` : ""} : ${lastActivity.text}. Ce repère n’atteste pas une progression continue.` : "";
       $("#atelier-diagnostics").textContent = JSON.stringify({ repositories: state.repositories, repositoryError: state.repositoryError,
         environment: state.environment, application: state.application, job: state.job, output: state.output,
         runtime: state.runtime, storage: state.storage, storageBusy: state.storageBusy, storageError: state.storageError }, null, 2);
@@ -179,8 +218,9 @@
       const messagesKey = JSON.stringify(assistant.messages);
       if (messagesKey !== transcriptKey) {
         const transcript = $("#atelier-transcript");
-        const stick = transcript.scrollTop + transcript.clientHeight >= transcript.scrollHeight - 40;
-        transcript.replaceChildren(...assistant.messages.map(message => {
+        const stick = transcriptKey ? transcript.scrollTop + transcript.clientHeight >= transcript.scrollHeight - 40 : memory.followMessages;
+        const previousTop = transcriptKey ? transcript.scrollTop : memory.scrollTop;
+        transcript.firstElementChild.replaceChildren(...assistant.messages.map(message => {
           const article = node("article", "", "operational-message");
           article.append(node("strong", message.role === "user" ? "Toi" : "Copilot"), node("p", message.text));
           if (message.role === "assistant" && message.text.trim()) {
@@ -195,7 +235,10 @@
           }
           return article;
         }));
+        if (!assistant.messages.length) transcript.firstElementChild.append(node("p", "La conversation de cet atelier est vide. Prépare ta demande ci-dessous, puis choisis les accords de cet envoi.", "conversation-empty"));
         if (stick) transcript.scrollTop = transcript.scrollHeight;
+        else transcript.scrollTop = previousTop;
+        $("#atelier-latest").hidden = stick;
         transcriptKey = messagesKey;
       }
       const key = JSON.stringify([assistant.requests, assistant.proposals]);
@@ -289,6 +332,8 @@
           if (currentChat) { currentChat.reset(); currentChat.elements.text.value = ""; delete currentChat.dataset.unsaved; }
         }
         showLocal();
+        if (["read", "compare"].includes(input.operation)) panel("evidence");
+        if (["image", "attachStudy"].includes(input.operation)) $("#atelier-chat .composer-attachments").open = true;
         if (!result.accepted || result.connectionId) renderState();
         feedback(input.operation === "loginEngine" ?
           "Connexion GitHub Copilot reconnue par le CLI. Aucun message envoyé au modèle." :
@@ -310,13 +355,27 @@
     $("#atelier-disconnect").addEventListener("click", () => run({ operation: "disconnect" }));
     $("#atelier-image").addEventListener("click", () => run({ operation: "image" }));
     $("#atelier-clear-image").addEventListener("click", () => {
-      memory.image = null; chat.elements.includeImage.checked = false; showLocal();
+      memory.image = null; chat.elements.includeImage.checked = false; showLocal(); syncConsents();
     });
     $("#atelier-refresh").addEventListener("click", () => { clearTimeout(timer); refresh(); });
     $("#atelier-show-request").addEventListener("click", () => {
       const request = $("#atelier-requests").firstElementChild;
       request?.scrollIntoView({ block: "nearest" });
       request?.focus({ preventScroll: true });
+    });
+    $("#atelier-latest").addEventListener("click", () => {
+      const transcript = $("#atelier-transcript");
+      transcript.scrollTop = transcript.scrollHeight;
+      memory.followMessages = true; $("#atelier-latest").hidden = true;
+    });
+    $("#atelier-transcript").addEventListener("scroll", () => {
+      const transcript = $("#atelier-transcript");
+      memory.scrollTop = transcript.scrollTop;
+      memory.followMessages = transcript.scrollTop + transcript.clientHeight >= transcript.scrollHeight - 40;
+      if (memory.followMessages) $("#atelier-latest").hidden = true;
+    });
+    $("[data-close-tools]").addEventListener("click", () => {
+      panel(""); workspace?.querySelector("[data-assistant-panel='atelier']")?.focus({ preventScroll: true });
     });
     for (const [id, operation] of [["atelier-scan", "scan"], ["atelier-interrupt", "interrupt"], ["atelier-restore", "restore"],
       ["atelier-clear", "clear"], ["atelier-study", "attachStudy"]]) $( `#${id}`).addEventListener("click", () => run({ operation }));
@@ -329,7 +388,27 @@
       run({ operation: "job", action, ...(["logs", "objects"].includes(action) ? { preview: memory.state.storage.measuredAt } : {}) });
     }));
     const chat = $("#atelier-chat");
-    chat.addEventListener("reset", () => { memory.draft = ""; memory.image = null; showLocal(); });
+    const syncConsents = () => {
+      const count = [...chat.querySelectorAll("input[type='checkbox']")].filter(input => input.checked).length;
+      $("#atelier-consent-summary").textContent = `Accords pour cet envoi · ${count ? `${count}/8` : "aucun"}`;
+    };
+    chat.addEventListener("change", syncConsents);
+    chat.addEventListener("invalid", () => { chat.querySelector(".consent-disclosure").open = true; }, true);
+    chat.addEventListener("reset", () => {
+      memory.draft = ""; memory.image = null; showLocal();
+      chat.querySelector(".consent-disclosure").open = false;
+      $("#atelier-consent-summary").textContent = "Accords pour cet envoi · aucun";
+    });
+    chat.addEventListener("keydown", event => {
+      if (event.key === "Escape" && chat.querySelector(".consent-disclosure").open) {
+        chat.querySelector(".consent-disclosure").open = false;
+        $("#atelier-consent-summary").focus();
+        event.preventDefault();
+      }
+      if (event.key === "Enter" && event.ctrlKey && !chat.querySelector("button[type='submit']").disabled) {
+        event.preventDefault(); chat.requestSubmit();
+      }
+    });
     chat.elements.text.addEventListener("input", () => { memory.draft = chat.elements.text.value; });
     chat.addEventListener("submit", async event => {
       event.preventDefault();

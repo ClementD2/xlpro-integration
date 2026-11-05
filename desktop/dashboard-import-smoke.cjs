@@ -122,6 +122,7 @@ async function runDashboardImportChecks(context) {
       panel.getBoundingClientRect().height <= window.innerHeight * 0.65 + 1) &&
     await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
   await getApplication().evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 1000));
+  if (await page.locator("#assistant-return-panel").isHidden()) await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
   await page.locator("#report").fill("Updated after migration preflight");
   await saved(page);
   check("A later local edit explicitly marks the old conflict report as stale",

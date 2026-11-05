@@ -97,6 +97,14 @@ or qualifies the unsigned application for production.
 
 ## Evidence on Hand
 
+The user confirmed the daily workstation structure in November 2026: Dashboard
+and Assistant remain separate linked spaces, fixed navigation, central conversation
+and composer, directly accessible workshop/evidence/return panels, existing records
+and explicit permissions preserved. The Lexan investigation was explicitly abandoned
+and is not a release prerequisite. Version 0.19.0 implements this structure without
+changing the tracking schema or the profile location. Daily use does not imply
+corporate approval, a signed publisher or permission to disclose confidential data.
+
 Source-derived inventories exist for both incumbent tools. They are not
 usability measurements. Automated evaluation uses explicitly synthetic records.
 Users can author local tracking dossiers and prepare a supported export merge.

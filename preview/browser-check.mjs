@@ -52,6 +52,7 @@ export default async function verifyPreview(page, { baseUrl, screenshotDirectory
     check("Workspace switch retains dossier identity", await page.locator(".sheet-header .reference-badge").textContent() === "PV-0001");
     await capture("xlpro-studio-assistant");
     const reportText = "EXEMPLE : retour sans sauvegarde. <script>alert(1)</script>";
+    await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
     await page.locator("#report").fill(reportText);
     await page.getByRole("button", { name: "Voir ce retour dans le Dashboard" }).click();
     await onRoute("dossier");
@@ -96,6 +97,7 @@ export default async function verifyPreview(page, { baseUrl, screenshotDirectory
     check("Focus mode hides secondary navigation", await page.locator(".dossier-index").isHidden());
     await page.getByRole("button", { name: "Quitter le mode concentration" }).click();
     check("Focus mode restores navigation", await page.locator(".dossier-index").isVisible());
+    if (await page.locator("#assistant-return-panel").isHidden()) await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
     await page.locator(".permission-details summary").click();
     check("Permission details distinguish per-send cloud agreement from separately confirmed native operations",
       await page.getByText("Accord à chaque envoi", { exact: true }).isVisible() &&
@@ -122,8 +124,9 @@ export default async function verifyPreview(page, { baseUrl, screenshotDirectory
     await onRoute("assistant");
     check("Mobile assistant has no document horizontal overflow", await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await capture("xlpro-studio-mobile-assistant");
-    await page.getByRole("button", { name: "Préparer le retour" }).click();
+    await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
     check("Narrow layout offers direct report access", await page.locator("#report").evaluate(element => element === document.activeElement));
+    await page.getByRole("button", { name: "Preuves", exact: true }).click();
     await page.getByRole("button", { name: "Comparer les deux côtés" }).click();
     check("Narrow comparison does not overflow the document", await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await capture("xlpro-studio-mobile-comparison");

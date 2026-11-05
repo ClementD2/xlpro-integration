@@ -23,6 +23,7 @@ from engine_settings import EngineSettings, launch_vscode, plain_path
 from runtime_log import RuntimeLog
 from assistant_service import Assistant
 from diagnostic_evidence import MAX_STUDY
+from readonly_git import run_git
 
 SETTINGS = EngineSettings()
 HOME = SETTINGS.home
@@ -89,10 +90,7 @@ def walk_files(folder, exclude=()):
 def repository_status(path):
     """Return local Git state without fetching or changing either checkout."""
     def git(*args):
-        result = subprocess.run(
-            ["git", "-C", str(path), *args], capture_output=True,
-            encoding="utf-8", errors="replace", timeout=30, creationflags=NO_WINDOW,
-        )
+        result = run_git(path, *args, timeout=30)
         if result.returncode:
             raise RuntimeError(result.stderr.strip() or f"Git failed: {path}")
         return result.stdout.rstrip()

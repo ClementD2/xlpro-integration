@@ -33,6 +33,12 @@ import time
 from collections import deque
 from agent_control import AgentControl
 from diagnostic_evidence import CatalogEvidence, StudyEvidence
+from readonly_git import run_git
+
+SDK_STEP_TIMEOUT = 60
+SDK_CLEANUP_TIMEOUT = 10
+READ_RESPONSE_TIMEOUT = 180
+AGENT_RESPONSE_TIMEOUT = 1200
 
 MAX_TEXT = 256 * 1024
 MAX_HISTORY = 2 * 1024 * 1024
@@ -81,6 +87,16 @@ which launches only the workshop's Debug executable. Both launch modes are suppo
 useStudy=false launches without a study and must not require an attachment or a managed copy.
 useStudy=true requires an attached study authorized for this send and opens only its managed
 copy, never the original. Never substitute one launch mode for the mode the user requested.
+For an isolated reproduction, use debugger_control prepareIsolation with an authorized study.
+It requires separate approval, copies workshop Data (including its existing caches), creates
+a fresh profile/cache and copies the study without launching XLPro. It returns isolationId.
+Then request a separate launch with useStudy=true and that exact isolationId, with the same
+study authorized for this send. A prepared environment is single-use; no silent fallback to
+the ordinary workshop, no arbitrary environment/path overrides. Native XLPro may write or
+regenerate caches INSIDE the copies: this is filesystem separation, not an OS sandbox or a
+promise of zero writes, electrical correctness or isolation of all external services.
+Preparation does not copy the existing private profile; runtime contour/country defaults
+must be established separately. Never prepare or launch unless the user requested it.
 Use only the debugging operations needed for the user's request. Opening the bridge or reading
 status does not launch XLPro4 or take over an existing debug session. Set relevant Sources
 breakpoints and read threads/stackTrace/scopes/variables only when needed and authorized.
@@ -170,8 +186,13 @@ class Assistant:
         self.closed = False
         self.history_error = False
         self.interrupted = False
+        self._tool_cancel = threading.Event()
         self._live_session = None
         self._live_loop = None
+        self._live_task = None
+        self._cleaning_sdk = False
+        self.phase = None
+        self.phase_started_at = None
         if self.history_file.exists():
             try:
                 if self.history_file.is_symlink() or self.history_file.stat().st_size > MAX_HISTORY:
@@ -196,7 +217,8 @@ class Assistant:
                                    for p in self.proposals.values()],
                         canRestore=self.backup_file.is_file(),
                         study=self.study.snapshot() if self.study else None,
-                        requests=self.control.snapshot(), activity=list(self.activity))
+                        requests=self.control.snapshot(), activity=list(self.activity),
+                        phase=self.phase, phaseStartedAt=self.phase_started_at)
 
     def attach_study(self, name, data):
         """Replace the in-memory study only after validation; never open or write the original."""
@@ -245,6 +267,9 @@ class Assistant:
             self.activity.clear()
             self.error = None
             self.interrupted = False
+            self._tool_cancel.clear()
+            self.phase = "demande en attente"
+            self.phase_started_at = time.time()
             self.busy = True
             self.messages.append(dict(role="user", text=text.strip(), timestamp=time.time()))
             if image:
@@ -284,10 +309,18 @@ class Assistant:
         with self.lock:
             if not self.busy:
                 raise ValueError("Aucune demande de l'agent n'est en cours.")
+            if self.interrupted:
+                return
             self.interrupted = True
+            self._tool_cancel.set()
             self.control.cancel()
-            if self._live_session and self._live_loop:
-                asyncio.run_coroutine_threadsafe(self._live_session.abort(), self._live_loop)
+            if self._live_task and self._live_loop and not self._cleaning_sdk:
+                self._live_loop.call_soon_threadsafe(self._cancel_request)
+
+    def _cancel_request(self):
+        with self.lock:
+            if self._live_task and not self._cleaning_sdk:
+                self._live_task.cancel()
 
     def read_source(self, arguments):
         """Read a requested bounded UTF-8 excerpt from the permitted source tree."""
@@ -304,11 +337,8 @@ class Assistant:
         query = arguments.get("query")
         if not isinstance(query, str) or not 2 <= len(query) <= 120:
             raise ValueError("Recherche littérale limitée à 2–120 caractères.")
-        result = subprocess.run(
-            ["git", "-C", str(self.root), "grep", "-l", "-i", "-F", "--", query, "--", "Sources"],
-            capture_output=True, encoding="utf-8", errors="replace", timeout=15,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
+        result = run_git(self.root, "grep", "-l", "-i", "-F", "--", query, "--", "Sources",
+                         cancelled=self._tool_cancel)
         if result.returncode not in (0, 1):
             raise ValueError("La recherche Git en lecture seule a échoué.")
         return "\n".join(result.stdout.splitlines()[:60]) or "No matching source file."
@@ -435,10 +465,14 @@ class Assistant:
     def _run(self, allow_sources, context, image, study=None, allow_data=False, agent_mode=False):
         try:
             asyncio.run(self._answer(allow_sources, context, image, study, allow_data, agent_mode))
+        except asyncio.CancelledError:
+            with self.lock:
+                self.error = "Demande interrompue. Les actions déjà exécutées ne sont pas annulées."
         except Exception as error:
             with self.lock:
                 self.error = ("Demande interrompue. Les actions déjà exécutées ne sont pas annulées."
-                              if self.interrupted else f"Copilot n’a pas terminé : {str(error)[:700]}")
+                              + f" Détail : {str(error)[:700]}" if self.interrupted else
+                              f"Copilot n’a pas terminé : {str(error)[:700]}")
         finally:
             self.control.cancel()
             with self.lock:
@@ -450,6 +484,45 @@ class Assistant:
                 except (OSError, ValueError) as error:
                     self.error = f"Enregistrement local impossible : {error}"
                 self.busy = False
+                self.phase = None
+                self.phase_started_at = None
+                self._live_task = None
+                self._live_loop = None
+                self._cleaning_sdk = False
+
+    async def _sdk_step(self, label, operation, timeout):
+        with self.lock:
+            self.phase = label
+            self.phase_started_at = time.time()
+            self.activity.append(dict(text=label, timestamp=self.phase_started_at))
+        try:
+            return await asyncio.wait_for(operation, timeout=timeout)
+        except TimeoutError as error:
+            raise ValueError(f"Délai dépassé pendant {label} ({timeout:g} s).") from error
+
+    async def _cleanup_sdk(self, client, session):
+        """Bound each release and retain every error, including after a failed request."""
+        errors = []
+        operations = []
+        if session is not None:
+            operations.extend([
+                ("interruption SDK", session.abort),
+                ("détachement de session", session.disconnect),
+                ("suppression de session SDK", lambda: client.delete_session(session.session_id)),
+            ])
+        operations.append(("arrêt du moteur", client.stop))
+        for label, operation in operations:
+            try:
+                await self._sdk_step(label, operation(), SDK_CLEANUP_TIMEOUT)
+            except Exception as error:
+                errors.append(f"{label} : {error}")
+                if label == "arrêt du moteur":
+                    try:
+                        await self._sdk_step("arrêt forcé du moteur détenu", client.force_stop(),
+                                             SDK_CLEANUP_TIMEOUT)
+                    except Exception as stop_error:
+                        errors.append(f"arrêt forcé du moteur détenu : {stop_error}")
+        return errors
 
     def _trim_runtime_logs(self):
         """Retain at most two owned engine logs, each truncated to the last 2 MiB."""
@@ -480,12 +553,9 @@ class Assistant:
             raise ValueError("Recherche littérale limitée à 2–120 caractères.")
         if not self.catalog.root.is_dir() or self.catalog.root.is_symlink() or self.catalog.root.is_junction():
             raise ValueError("Dossier Data local absent ou lié.")
-        result = subprocess.run(
-            ["git", "-C", str(self.catalog.root), "grep", "-l", "-i", "-F", "--", query,
-             "--", "*.xml", "*.json", "*.sql", "*.xslt", "*.txt"],
-            capture_output=True, encoding="utf-8", errors="replace", timeout=15,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
+        result = run_git(self.catalog.root, "grep", "-l", "-i", "-F", "--", query,
+                         "--", "*.xml", "*.json", "*.sql", "*.xslt", "*.txt",
+                         cancelled=self._tool_cancel)
         if result.returncode not in (0, 1):
             raise ValueError("La recherche des données en lecture seule a échoué.")
         matches = result.stdout.splitlines()
@@ -551,9 +621,10 @@ class Assistant:
         tools = []
         for name, description, fields, handler, required in self._evidence_tools(
                 allow_sources, study, allow_data):
-            def invoke(invocation, handler=handler):
+            async def invoke(invocation, handler=handler):
                 try:
-                    return ToolResult(text_result_for_llm=handler(invocation.arguments))
+                    result = await asyncio.to_thread(handler, invocation.arguments)
+                    return ToolResult(text_result_for_llm=result)
                 except (OSError, ValueError, UnicodeError, subprocess.SubprocessError) as error:
                     return ToolResult(text_result_for_llm=str(error), result_type="failure",
                                       error=str(error))
@@ -576,29 +647,43 @@ class Assistant:
                 "setBreakpoints takes workspace-relative path and lines. launch with useStudy=false "
                 "starts without any study; no attachment or managed copy is required. "
                 "useStudy=true opens only the attached, authorized study COPY, never the original. "
+                "prepareIsolation separately requests approval to copy workshop Data and this study "
+                "with a fresh profile/cache, without launch; returns a single-use isolationId. "
+                "launch with useStudy=true and isolationId requires separate approval and the same "
+                "authorized study. No path/env overrides or fallback; copies may receive runtime writes. "
                 "status/threads/stackTrace/scopes/variables read live state. "
                 "Native DAP arguments go in arguments. No terminate/attach operation is provided.",
                 handler=debug, parameters={"type": "object", "properties": {
                     "action": {"type": "string"}, "path": {"type": "string"},
                     "lines": {"type": "array", "items": {"type": "integer"}},
                     "useStudy": {"type": "boolean"}, "stopAtEntry": {"type": "boolean"},
+                    "isolationId": {"type": "string"},
                     "arguments": {"type": "object"}},
                     "required": ["action"], "additionalProperties": False}, skip_permission=True))
         self.control.safe_tools.update(tool.name for tool in tools)
         available = ["custom:" + tool.name for tool in tools]
         if agent_mode:
             available.extend("builtin:" + name for name in NATIVE_AGENT_TOOLS)
-        async with CopilotClient(
+        client = CopilotClient(
             connection=RuntimeConnection.for_stdio(path=str(self.runtime)),
             mode="empty", base_directory=str(state), working_directory=str(state),
             log_level="error", use_logged_in_user=True,
-        ) as client:
-            auth = await client.get_auth_status()
+        )
+        session = None
+        with self.lock:
+            self._live_task = asyncio.current_task()
+            self._live_loop = asyncio.get_running_loop()
+        try:
+            if self.interrupted:
+                raise asyncio.CancelledError
+            await self._sdk_step("connexion au moteur", client.start(), SDK_STEP_TIMEOUT)
+            auth = await self._sdk_step("vérification de l'authentification",
+                                        client.get_auth_status(), SDK_STEP_TIMEOUT)
             with self.lock:
                 self.authenticated = auth.isAuthenticated
             if not auth.isAuthenticated:
                 raise ValueError("Connexion Copilot requise. Utilise la connexion officielle du CLI.")
-            session = await client.create_session(
+            session = await self._sdk_step("création de session", client.create_session(
                 available_tools=available,
                 tools=tools, model="auto", streaming=True,
                 working_directory=str(self.root) if agent_mode else str(state),
@@ -611,40 +696,45 @@ class Assistant:
                 enable_host_git_operations=False, enable_skills=False,
                 enable_file_hooks=False, enable_config_discovery=False,
                 memory={"enabled": False}, infinite_sessions={"enabled": False},
-            )
+            ), SDK_STEP_TIMEOUT)
+            with self.lock:
+                self._live_session = session
+                if self.interrupted:
+                    raise asyncio.CancelledError
+            session.on(self._observe)
+            with self.lock:
+                history = [dict(message) for message in self.messages[-12:-1]]
+            prompt = json.dumps({"conversation": history, "selectedDiagnostic": context,
+                                 "selectedStudy": study.snapshot() if study else None,
+                                 "catalogReadAuthorized": allow_data,
+                                 "workshopRoot": str(self.root) if agent_mode else None},
+                                ensure_ascii=False)
+            attachments = [AttachmentBlob(mime_type=image["mime"], data=image["data"],
+                                          display_name="Capture XLPro4").to_dict()] if image else None
+            timeout = AGENT_RESPONSE_TIMEOUT if agent_mode else READ_RESPONSE_TIMEOUT
+            result = await self._sdk_step("attente de réponse",
+                session.send_and_wait(prompt, attachments=attachments, timeout=timeout), timeout)
+            if result is None or not getattr(result.data, "content", None):
+                raise ValueError("Copilot n’a renvoyé aucune réponse exploitable.")
+            with self.lock:
+                content = result.data.content
+                self.messages[-1]["text"] = content if len(content) <= 20000 else (
+                    content[:19800] + "\n\n[Réponse tronquée à 20 000 caractères. Demande une réponse plus ciblée.]"
+                )
+        finally:
+            primary_error = sys.exception()
+            self._tool_cancel.set()
+            self.control.cancel()
+            with self.lock:
+                self._cleaning_sdk = True
             try:
-                with self.lock:
-                    self._live_session = session
-                    self._live_loop = asyncio.get_running_loop()
-                    if self.interrupted:
-                        raise ValueError("Demande interrompue avant exécution.")
-                session.on(self._observe)
-                with self.lock:
-                    history = [dict(message) for message in self.messages[-12:-1]]
-                prompt = json.dumps({"conversation": history, "selectedDiagnostic": context,
-                                     "selectedStudy": study.snapshot() if study else None,
-                                     "catalogReadAuthorized": allow_data,
-                                     "workshopRoot": str(self.root) if agent_mode else None},
-                                    ensure_ascii=False)
-                attachments = [AttachmentBlob(mime_type=image["mime"], data=image["data"],
-                                              display_name="Capture XLPro4").to_dict()] if image else None
-                result = await session.send_and_wait(prompt, attachments=attachments,
-                                                     timeout=1200 if agent_mode else 180)
-                if result is None or not getattr(result.data, "content", None):
-                    raise ValueError("Copilot n’a renvoyé aucune réponse exploitable.")
-                with self.lock:
-                    content = result.data.content
-                    self.messages[-1]["text"] = content if len(content) <= 20000 else (
-                        content[:19800] + "\n\n[Réponse tronquée à 20 000 caractères. Demande une réponse plus ciblée.]"
-                    )
+                errors = await self._cleanup_sdk(client, session)
+                if errors:
+                    prefix = f"{primary_error}. " if primary_error else ""
+                    raise RuntimeError(prefix + "Échec de nettoyage SDK : " + "; ".join(errors))
             finally:
-                self.control.cancel()
                 with self.lock:
                     self._live_session = None
-                    self._live_loop = None
-                await session.abort()
-                await session.disconnect()
-                await client.delete_session(session.session_id)
 
     def close(self):
         """Finish a queued request before releasing the SDK and its owned child process."""

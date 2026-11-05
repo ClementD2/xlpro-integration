@@ -172,16 +172,34 @@ Textareas inherit the body font and use line-height 1.7. The report editor is no
 
 The desktop shell is a full-window grid: notice and white header above a persistent light resource rail and the working area. The rail is 244px wide, sticky beneath the 88px header, and its dossier list owns a bounded vertical scroll. Main content uses a white background with 24px top and 36px horizontal padding. There is no fixed global maximum width in the ordinary shell.
 
-Registers and evidence are rows separated by rules, not a collection of floating cards. The Today register sits beside a 280px resume panel with a 32px gap. Dossier detail uses a 250px supporting column; Assistant evidence sits beside a 300px report/access column with a 36px gap. Repeated spacing steps are recorded in the frontmatter, but the code does not enforce a universal grid.
+Registers and evidence are rows separated by rules, not floating cards. The Today
+register and its 280px resume panel now precede weekly summaries, planning and the
+status board. Dossier detail retains its supporting column.
+
+The 0.19.0 Assistant uses a full-height desktop working plane: a 72px global header,
+compact dossier identity and panel navigation, engine status, then the conversation
+and composer. The dossier rail stretches within the window rather than extending
+past it. The conversation owns its scroll; the composer is always accessible.
+Atelier, Preuves and Retour au suivi occupy one optional side panel. Its nominal
+width is 340px, bounded to 280–520px and at most 44% of the available working plane.
+Keyboard, pointer and clickable resize controls expose the actual bounded value.
+The panel can move left or right; these presentation choices are not stored records
+or permissions. Closing/resetting restores focus to a visible panel trigger.
 
 - At 1320px and below, header action labels hide, Today and Assistant supporting columns tighten, and the register moves environment details onto a second row.
-- At 1080px and below, the rail becomes 216px, main horizontal padding becomes 24px, primary working columns stack and the report-jump control appears. The Today resume panel becomes a two-column compact section.
+- At 1080px and below, ordinary tracking columns stack. The Assistant remains a
+  desktop workstation above 760px, with a narrower 184px rail up to 1100px.
 - At 760px and below, the header stops sticking and wraps workspace navigation onto its own row. The rail becomes an expandable dossier strip, with a bounded list and filter revealed on expansion. Main padding becomes 20px 18px 0; forms and working columns stack.
 - On the narrow Today view, the same resume panel is visually ordered after the heading and before the weekly summary, other overview sections and the register. It retains reference, title, next verification and both actions while hiding its secondary heading, prose, rule and context footer. This is the implemented Today composition, not a rule for every page.
 
 The narrow Today ordering is a CSS presentation order; the source still places the summary before the register/resume layout. It is not evidence that keyboard or assistive reading order was reordered.
 
-Focus mode hides the resource rail and dossier detail aside, caps main content at 1360px and the dossier grid at 900px. Window reading position is retained per route and dossier. Technical transcripts, imports, file excerpts and comparison tables use explicitly bounded local scrolling rather than making every panel independently scrollable.
+Focus mode hides the resource rail and dossier detail aside. Tracking retains its
+existing content bounds; the Assistant uses the freed working plane. New messages
+preserve the conversation reading position and expose an explicit return shortcut.
+One side-panel scroll serves workshop commands or evidence/return content. Pending
+decisions have a bounded region directly above the composer and never imply approval.
+Below 761px, panels stack before the conversation with document scrolling retained.
 
 ## Elevation & Depth
 
@@ -216,7 +234,11 @@ Registers, steps, evidence and journal entries are unboxed lists with internal s
 
 ### Inputs / Fields
 
-White fields have a one-pixel grey-blue border (`#9aabb7`), the control radius and frontmatter padding. Single-line controls have a 44px minimum height; textareas resize vertically. Read-only textareas and disabled inputs use the canvas background. The report textarea uses a slight cool tint (`#f8fafb`), a 240px minimum height and a 4000-character limit.
+White fields have a one-pixel grey-blue border (`#9aabb7`), the control radius and frontmatter padding. Single-line controls have a 44px minimum height; textareas resize vertically. Read-only textareas and disabled inputs use the canvas background. The report textarea uses a slight cool tint (`#f8fafb`), a 180px minimum height in
+the side panel and a 4000-character limit. The compact Assistant composer uses a
+68px minimum height. Its eight independent per-send agreements are disclosed
+above the input, with an actual selected count, an Escape-to-close path and automatic
+opening for invalid required consent. No agreement survives an accepted send.
 
 The shared visible keyboard focus is a three-pixel outline (`#28709b`) with a three-pixel offset, covering links, buttons, fields, disclosure summaries and focusable regions. A skip link exposes the main working area. Live status and error regions carry operational feedback.
 

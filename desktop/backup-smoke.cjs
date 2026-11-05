@@ -91,6 +91,7 @@ async function runBackupChecks(context) {
   await page.locator("#assistant-link").click();
   await onRoute(page, "assistant");
   const report = "Brouillon conservé dans la sauvegarde externe du suivi.";
+  if (await page.locator("#assistant-return-panel").isHidden()) await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
   await page.locator("#report").fill(report);
   await dialogs({ filePath: filename });
   await page.locator("#export-backup").click(); await finish();

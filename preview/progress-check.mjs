@@ -30,7 +30,9 @@ export default async function verifyProgress(page, { baseUrl, screenshotDirector
   const refresh = () => page.locator("#atelier-refresh").click();
   const send = async () => {
     await page.locator("#atelier-chat textarea").fill("Synthetic request; no model is contacted.");
+    await page.locator(".consent-disclosure").evaluate(element => { element.open = true; });
     await page.locator("#atelier-chat input[name='consent']").check();
+    await page.locator(".consent-disclosure").evaluate(element => { element.open = false; });
     await page.getByRole("button", { name: "Envoyer à Copilot", exact: true }).click();
   };
   await page.locator("#atelier-start").click();

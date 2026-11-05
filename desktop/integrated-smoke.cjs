@@ -63,13 +63,15 @@ async function runIntegratedChecks(context) {
       delete globalThis.syntheticLoginCalls;
     });
   }
-  await page.locator("#operational-assistant").scrollIntoViewIfNeeded();
+  await page.locator("#atelier-transcript").scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(resultsDirectory, "desktop-bundled-engine.png"), fullPage: true });
   await getApplication().evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(840, 1000));
   check("The bundled-engine controls fit the narrow native viewport",
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.screenshot({ path: path.join(resultsDirectory, "desktop-bundled-engine-narrow.png"), fullPage: true });
   await getApplication().evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 1000));
+  if (await page.locator("#atelier-tools-panel").isHidden()) await page.getByRole("button", { name: "Atelier", exact: true }).click();
+  if (!await page.locator(".workbench-connection").evaluate(element => element.open)) await page.locator(".workbench-connection > summary").click();
   await page.locator("#atelier-disconnect").click();
   await page.locator("#atelier-connected").waitFor({ state: "hidden" });
   await page.evaluate(() => { location.hash = "meetings"; });
@@ -140,6 +142,7 @@ async function runIntegratedChecks(context) {
   await page.locator(`.board-columns [data-open-project="${project.id}"]`).click();
   await onRoute(page, "dossier"); await saved(page);
   await page.locator("#assistant-link").click(); await onRoute(page, "assistant");
+  if (await page.locator("#assistant-return-panel").isHidden()) await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
   await page.locator("#report").fill("Synthetic retained return for removal and undo."); await saved(page);
   await page.evaluate(() => { location.hash = "dossier"; }); await onRoute(page, "dossier");
   const projectRemoval = page.locator("[data-record-removal]");

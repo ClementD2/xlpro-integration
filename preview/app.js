@@ -6,6 +6,9 @@ let calendarFailure = "";
 let removedRecord = null;
 let draggedProject = null;
 let boardOpen = false;
+let assistantPanel = "";
+let assistantPanelWidth = 340;
+let assistantPanelLeft = false;
 const calendarErrors = {
   INVALID_CALENDAR: "Le fichier ne contient pas un calendrier ICS complet reconnu.",
   INVALID_CALENDAR_DATE: "Une date ICS est invalide ou contient des secondes non nulles. Aucune date n’a été arrondie.",
@@ -1861,11 +1864,11 @@ function overview() {
     <section class="planning-empty"><h2>Par quoi commençons-nous ?</h2><p>Crée ton premier dossier ou utilise « Reprise de l’ancien Dashboard » dans la barre du profil pour analyser un export. L’aperçu ne transfère rien sans sauvegarde et confirmation.</p><button class="button primary" data-new-project>+ Nouveau dossier</button></section>${dailySummary()}${dailyPlanning()}`;
   const outstanding = workspace.projects.filter(entry => openItems(entry));
   return `<div class="today-overview"><header class="today-header"><div><h1>Aujourd’hui.</h1><p>Le travail à reprendre. Le contexte pour avancer.</p></div><div class="today-actions"><button class="button primary" data-new-project>+ Nouveau dossier</button><span class="today-demo">${workspace.projects.length} ${workspace.projects.length > 1 ? "dossiers suivis" : "dossier suivi"}${examplesEnabled ? " · 3 exemples" : ""}<br><strong>${workspace.projects.filter(project => project.dashboardSource).length} dossier(s) repris d’un export</strong></span></div></header>
-    ${dailySummary()}${dailyPlanning()}${projectBoard()}
-    ${outstanding.length ? `<section class="daily-issues" aria-label="Éléments locaux à suivre"><h2>Anomalies et évolutions à suivre</h2>${outstanding.map(entry => `<button class="text-link" data-open-project="${entry.id}" data-project-section="items">${`PV-${String(entry.num).padStart(4, "0")}`} · ${openItems(entry)} élément(s) à suivre →</button>`).join("")}</section>` : ""}
     <div class="today-layout"><section class="today-register"><div class="section-heading"><h2>Les dossiers à reprendre</h2><span>Du suivi à la vérification</span></div><div class="register-columns" aria-hidden="true"><span>Dossier</span><span>Environnement</span><span>État</span></div><ul class="today-list">${projects.map(item => `<li class="today-row ${item.id === activeId ? "selected" : ""}"><button class="today-project" data-open-project="${item.id}"><span class="today-project-ref">${item.reference} <span>· ${escapeHtml(item.family)} · ${item.localRecord ? "suivi" : "exemple"}</span></span><strong>${escapeHtml(item.title)}</strong><span class="today-next">${escapeHtml(item.next)}</span></button><span class="environment-pill ${item.scope.startsWith("Base globale") ? "shared" : ""}">${icons.scope}${environmentLabel(item)}</span><span class="badge ${["À clarifier", "Bloqué"].includes(item.status) ? "amber" : item.status === "Terminé" ? "green" : ""}">${item.status}</span></li>`).join("")}</ul><div class="register-footnote"><span class="status-dot" aria-hidden="true"></span>La base locale et la base globale restent deux environnements distincts. Un environnement non renseigné n’est pas assimilé à une base locale.</div>
     </section>
     <aside class="resume-panel"><div class="resume-heading"><span class="resume-signal" aria-hidden="true"></span><h2>Reprendre le fil</h2></div><span class="reference-badge">${record.reference}</span><h3>${escapeHtml(record.title)}</h3><div class="resume-rule"></div><span class="resume-label">Prochaine vérification</span><p class="resume-next">${escapeHtml(record.next)}</p><p class="resume-description">${record.nextNote}</p><button class="button primary" data-open-project="${record.id}">Reprendre ce dossier ${icons.arrow}</button><a class="resume-assistant" href="#assistant">Ouvrir directement l’Assistant ${icons.arrow}</a><div class="resume-context"><span>${record.contour}</span><span>${environmentLabel(record)}</span></div></aside></div>
+    ${dailySummary()}${dailyPlanning()}${projectBoard()}
+    ${outstanding.length ? `<section class="daily-issues" aria-label="Éléments locaux à suivre"><h2>Anomalies et évolutions à suivre</h2>${outstanding.map(entry => `<button class="text-link" data-open-project="${entry.id}" data-project-section="items">${`PV-${String(entry.num).padStart(4, "0")}`} · ${openItems(entry)} élément(s) à suivre →</button>`).join("")}</section>` : ""}
     </div>`;
 }
 
@@ -1878,19 +1881,71 @@ function comparison(record) {
 
 function assistant(record) {
   const badges = { observed: "green", hypothesis: "amber", proposal: "" };
-  return `${header(record, true)}
-    <div class="context-strip"><a href="#dossier" class="context-back">${icons.arrow}Revenir au suivi</a><span class="context-line" aria-hidden="true"></span><span class="reference-badge">${record.reference}</span><strong>Contexte conservé</strong><button class="jump-report text-link">Préparer le retour ↓</button><span class="context-note">Aucun accès automatique</span></div>
-    <nav class="investigation-tabs" aria-label="Vues de l’investigation"><button data-investigation-view="evidence" aria-pressed="${investigationView === "evidence"}">Constats & pistes</button><button data-investigation-view="compare" aria-pressed="${investigationView === "compare"}">Comparer les deux côtés <span>A / B</span></button></nav>
+  return `<section class="assistant-workspace">
+    <header class="sheet-header assistant-heading">
+      <div><h1>Assistant</h1><p class="assistant-dossier"><span class="reference-badge">${record.reference}</span><a href="#dossier" aria-label="Revenir au suivi">${escapeHtml(record.title)}</a></p></div>
+      <nav class="assistant-panel-nav" aria-label="Panneaux de travail">
+        <button class="button" data-assistant-panel="atelier" aria-controls="atelier-tools-panel" aria-expanded="false">Atelier</button>
+        <button class="button" data-assistant-panel="evidence" aria-controls="assistant-evidence-panel" aria-expanded="false">Preuves</button>
+        <button class="button jump-report" data-assistant-panel="return" aria-controls="assistant-return-panel" aria-expanded="false">Retour au suivi</button>
+        <details class="panel-arrangement"><summary>Disposition</summary><div><button class="text-link" data-panel-resize="-40">Réduire le panneau</button><button class="text-link" data-panel-resize="40">Élargir le panneau</button><button class="text-link" id="assistant-panel-side">Placer le panneau à gauche</button><button class="text-link" id="assistant-panel-reset">Réinitialiser la disposition</button></div></details>
+      </nav>
+    </header>
     <div class="assistant-layout"><section class="evidence-work">
+      <div id="operational-assistant"></div>
+    </section><aside class="investigation-aside" aria-label="Panneau de travail" hidden>
+      <div class="assistant-panel-heading"><h2 id="assistant-panel-title">Preuves</h2><button class="text-link" data-close-assistant-panel>Fermer le panneau</button></div>
+      <section id="assistant-evidence-panel" hidden>
+      <details class="dossier-context"><summary>Repères du dossier ${record.reference}</summary><p>${escapeHtml(record.description)}</p><p>${escapeHtml(record.scope)} · Contour ${escapeHtml(record.contour)}</p>${scheduleSummary(record)}</details>
+      <div class="operational-actions"><button class="button" data-assistant-read="read">Lire un fichier texte…</button><button class="button" data-assistant-read="compare">Comparer deux fichiers…</button></div>
+      <p class="form-note">Sélection locale explicite. Afficher une preuve ne l’envoie pas à Copilot.</p>
+      <div id="assistant-evidence-readings"></div>
+      <nav class="investigation-tabs" aria-label="Vues de l’investigation"><button data-investigation-view="evidence" aria-pressed="${investigationView === "evidence"}">Constats & pistes</button><button data-investigation-view="compare" aria-pressed="${investigationView === "compare"}">Comparer les deux côtés <span>A / B</span></button></nav>
       ${investigationView === "compare" ? comparison(record) : `
       <div class="section-heading"><h2>Constats & pistes</h2><span>${record.localRecord ? "Lecture sur action explicite" : "3 éléments d’exemple"}</span></div>
       <p class="investigation-note">Distingue les faits lus, les hypothèses et les opérations effectivement exécutées. Les exemples ci-dessous ne sont pas des preuves.</p>
       ${record.localRecord ? '<p class="tracking-empty">Aucun diagnostic n’est inventé pour ce dossier. Utilise les lectures et la connexion explicites ci-dessous, puis relis la synthèse avant de la transmettre.</p>' : '<details class="example-evidence"><summary>Consulter les exemples de raisonnement</summary>'}<ol class="evidence-list">${record.observations.map(entry => `<li class="evidence-entry ${entry[1]}"><div class="evidence-title"><span class="evidence-symbol" aria-hidden="true">${entry[1] === "observed" ? "✓" : entry[1] === "hypothesis" ? "?" : "↗"}</span><h3>${entry[0]}</h3><span class="badge ${badges[entry[1]]}">${entry[1] === "observed" ? "Dans l’exemple" : entry[1] === "hypothesis" ? "À vérifier" : "Non exécuté"}</span></div><p>${entry[2]}</p><div class="evidence-source"><span>${entry[3]}</span><code>${entry[4]}</code></div></li>`).join("")}</ol>${record.localRecord ? "" : "</details>"}`}
-      <div id="operational-assistant"></div>
-    </section><aside class="investigation-aside" aria-label="Synthèse et accès">
+      </section>
+      <section id="assistant-return-panel" hidden>
       <section class="report-block"><div class="report-heading"><span class="report-symbol" aria-hidden="true">${icons.arrow}</span><h2>Le retour au suivi</h2></div><p>Garde une synthèse utile et la prochaine vérification dans le même dossier.</p><label for="report" class="report-label">${record.localRecord ? "Synthèse manuelle et prochaine vérification" : "Synthèse d’exemple, modifiable pour essayer"}</label><textarea id="report" maxlength="4000">${escapeHtml(drafts.get(record.id) ?? record.report)}</textarea><span class="report-note">Brouillon temporaire · rien n’est enregistré.</span><button class="button primary" id="return-report">Voir ce retour dans le Dashboard ${icons.arrow}</button></section>
       <details class="permission-details"><summary><span class="permission-lock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>Les accords restent distincts<span class="permission-chevron" aria-hidden="true">⌄</span></summary><div class="permission-content"><div class="permission"><span>IA / envoi cloud</span><strong>Accord à chaque envoi</strong></div><div class="permission"><span>Fichiers et études</span><strong>Sélection Windows explicite</strong></div><div class="permission"><span>Sources et catalogue</span><strong>Accords par demande</strong></div><div class="permission"><span>Commandes locales</span><strong>Confirmation distincte</strong></div><p>Changer d’espace n’accorde aucun accès. L’Assistant intégré s’active ici ; son atelier de compilation est choisi séparément. La fermeture attend la fin de ses opérations et arrête uniquement son moteur. Déconnecter n’annule aucun travail accepté. Un ancien moteur relié reste indépendant.</p></div></details>
-    </aside></div>`;
+      </section>
+    </aside><div class="assistant-splitter" role="separator" tabindex="0" aria-label="Largeur du panneau de travail" aria-orientation="vertical" aria-valuemin="280" aria-valuemax="520" aria-valuenow="${assistantPanelWidth}" hidden></div></div></section>`;
+}
+
+function resizeAssistantPanel(width) {
+  const region = sheet.querySelector(".assistant-workspace");
+  if (!region) return;
+  const maximum = Math.max(280, Math.min(520, Math.floor(region.querySelector(".assistant-layout").clientWidth * .44)));
+  assistantPanelWidth = Math.max(280, Math.min(maximum, width));
+  region.style.setProperty("--panel-width", `${assistantPanelWidth}px`);
+  region.dataset.panelSide = assistantPanelLeft ? "left" : "right";
+  region.querySelector(".assistant-splitter").setAttribute("aria-valuenow", String(assistantPanelWidth));
+  region.querySelector(".assistant-splitter").setAttribute("aria-valuemax", String(maximum));
+  region.querySelector("#assistant-panel-side").textContent = `Placer le panneau à ${assistantPanelLeft ? "droite" : "gauche"}`;
+}
+
+function showAssistantPanel(panel, focus = false) {
+  const region = sheet.querySelector(".assistant-workspace");
+  if (!region) return;
+  assistantPanel = panel;
+  region.dataset.panel = panel;
+  resizeAssistantPanel(assistantPanelWidth);
+  region.querySelector(".assistant-splitter").hidden = !panel;
+  region.querySelectorAll("[data-assistant-panel]").forEach(button => {
+    button.setAttribute("aria-expanded", String(button.dataset.assistantPanel === panel));
+  });
+  region.querySelector(".investigation-aside").hidden = !["evidence", "return"].includes(panel);
+  for (const [id, value] of [["atelier-tools-panel", "atelier"], ["assistant-evidence-panel", "evidence"], ["assistant-return-panel", "return"]]) {
+    const element = region.querySelector(`#${id}`);
+    if (element) element.hidden = panel !== value;
+  }
+  region.querySelector("#assistant-panel-title").textContent = panel === "return" ? "Retour au suivi" : "Preuves";
+  if (focus && panel) {
+    const target = panel === "return" ? region.querySelector("#report") :
+      region.querySelector(panel === "atelier" ? "#atelier-tools-panel" : "#assistant-evidence-panel");
+    target?.focus({ preventScroll: true });
+  }
 }
 
 function about() {
@@ -2003,13 +2058,63 @@ function render(focusMain = false) {
   bindAnnualControls();
   bindWorkspaceControls();
   const operational = sheet.querySelector("#operational-assistant");
+  sheet.querySelector(".assistant-workspace")?.addEventListener("assistant-panel", event => {
+    showAssistantPanel(event.detail);
+  });
   if (operational) XLProOperationalAssistant.mount(operational, desktop, project(), text => {
     const report = sheet.querySelector("#report");
     if (!report || !operational.isConnected) return;
     report.value = text;
     report.dispatchEvent(new Event("input", { bubbles: true }));
+    showAssistantPanel("return");
     report.focus({ preventScroll: true });
   });
+  showAssistantPanel(assistantPanel);
+  sheet.querySelectorAll("[data-assistant-panel]").forEach(button => button.addEventListener("click", () => {
+    const next = assistantPanel === button.dataset.assistantPanel ? "" : button.dataset.assistantPanel;
+    showAssistantPanel(next, next === "return");
+  }));
+  sheet.querySelectorAll("[data-close-assistant-panel]").forEach(button => button.addEventListener("click", () => {
+    const current = assistantPanel;
+    showAssistantPanel("");
+    sheet.querySelector(`[data-assistant-panel="${current}"]`)?.focus({ preventScroll: true });
+  }));
+  sheet.querySelectorAll("[data-panel-resize]").forEach(button => button.addEventListener("click", () => {
+    resizeAssistantPanel(assistantPanelWidth + Number(button.dataset.panelResize));
+    announce(`Largeur du panneau : ${assistantPanelWidth} pixels.`);
+  }));
+  sheet.querySelector("#assistant-panel-side")?.addEventListener("click", () => {
+    assistantPanelLeft = !assistantPanelLeft; resizeAssistantPanel(assistantPanelWidth);
+  });
+  sheet.querySelector("#assistant-panel-reset")?.addEventListener("click", () => {
+    assistantPanelLeft = false; resizeAssistantPanel(340); showAssistantPanel("");
+    sheet.querySelector("[data-assistant-panel='atelier']").focus({ preventScroll: true });
+  });
+  const splitter = sheet.querySelector(".assistant-splitter");
+  if (splitter) {
+    splitter.addEventListener("keydown", event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const delta = (event.key === "ArrowLeft" ? 20 : -20) * (assistantPanelLeft ? -1 : 1);
+      resizeAssistantPanel(event.key === "Home" ? 280 : event.key === "End" ? 520 : assistantPanelWidth + delta);
+    });
+    let dragStart;
+    splitter.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      dragStart = { x: event.clientX, width: assistantPanelWidth };
+      splitter.setPointerCapture(event.pointerId);
+    });
+    splitter.addEventListener("pointermove", event => {
+      if (dragStart) resizeAssistantPanel(dragStart.width + (event.clientX - dragStart.x) * (assistantPanelLeft ? 1 : -1));
+    });
+    const endDrag = () => { dragStart = null; };
+    splitter.addEventListener("pointerup", endDrag);
+    splitter.addEventListener("pointercancel", endDrag);
+    splitter.addEventListener("lostpointercapture", endDrag);
+  }
+  sheet.querySelectorAll("[data-assistant-read]").forEach(button => button.addEventListener("click", () => {
+    operational?.querySelector(`[data-local="${button.dataset.assistantRead}"]`)?.click();
+  }));
   sheet.querySelector("#planning-show-done")?.addEventListener("change", event => {
     showDonePlanning = event.target.checked;
     render();
@@ -2017,6 +2122,7 @@ function render(focusMain = false) {
   });
   sheet.querySelectorAll("[data-investigation-view]").forEach(button => button.addEventListener("click", () => {
     investigationView = button.dataset.investigationView;
+    assistantPanel = "evidence";
     render();
     sheet.querySelector(`.investigation-tabs [data-investigation-view="${investigationView}"]`).focus({ preventScroll: true });
   }));
@@ -2028,10 +2134,6 @@ function render(focusMain = false) {
   }));
   const report = document.querySelector("#report");
   if (report) {
-    document.querySelector(".jump-report").addEventListener("click", () => {
-      report.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-      report.focus({ preventScroll: true });
-    });
     report.addEventListener("input", () => {
       drafts.set(activeId, report.value);
       scheduleSave();
@@ -2108,6 +2210,7 @@ function renderQuickResults() {
       else location.hash = "dossier";
     } else {
       investigationView = action === "compare" ? "compare" : "evidence";
+      assistantPanel = action === "compare" ? "evidence" : assistantPanel;
       if (route() === "assistant") render(true);
       else location.hash = "assistant";
     }
@@ -2197,6 +2300,7 @@ window.addEventListener("hashchange", () => {
   if (!document.querySelector("#record-editor").hidden) return;
   render(true);
 });
+window.addEventListener("resize", () => resizeAssistantPanel(assistantPanelWidth));
 window.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();

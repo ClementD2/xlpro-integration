@@ -11,6 +11,28 @@ renumbered solely because of examples. Existing dossiers, counters, drafts,
 historical source links and closed minutes are retained. Synthetic records are
 available only through explicit browser qualification mode or the diagnostic
 package's validated temporary test-profile opt-in, never the hardened package.
+Version 0.19.0 introduces the daily Assistant workstation: fixed workspace
+navigation, a bounded central conversation and an always-reachable composer on
+desktop. Atelier, Preuves and Retour au suivi are directly accessible side panels;
+their position and width can be changed using pointer, keyboard or clickable
+controls without changing tracking data. The eight independent per-send choices
+remain explicit, default unchecked and reset after an accepted send. New messages
+do not interrupt reading; an explicit shortcut returns to the latest message.
+Existing tracking, meetings, imports, backups and the separate profile are retained.
+The debugger bridge accepts a bodyless DAP control acknowledgement without claiming
+the expected runtime state; missing read results still fail explicitly.
+This is an unsigned daily-use candidate, not an approved corporate deployment.
+Version 0.18.6 runs evidence tools off the SDK event loop and gives read-only Git
+commands their own Windows process-tree lifetime, bounded output and cancellation.
+A blocked Git launcher or child can no longer hold inherited output pipes open
+indefinitely during timeout cleanup.
+Version 0.18.5 introduced deadlines for SDK connection, authentication, session creation, response
+waiting and cleanup, supports interruption before session creation, and displays
+the current phase and last actual engine event instead of an unexplained busy state.
+Version 0.18.4 adds separately approved preparation and launch of a single-use
+qualification environment: verified Data and study copies, with a fresh profile
+and dedicated caches. It preserves ordinary workshop launching and refuses an
+old bridge rather than silently ignoring isolation.
 Version 0.18.3 clears obsolete debugger stop metadata after resumption and
 termination, follows actual Assistant/command progress, and dispatches native
 VS Code opening directly without waiting for the editor's lifetime.
@@ -54,10 +76,28 @@ Closed minutes and imported archives deliberately remain immutable; continuation
 creates a new empty-outcome meeting. Linked records cannot be destructively
 removed. This is not production migration or real-account/debugger qualification.
 
+## 0.19.0 release qualification
+
+The final Windows candidate passed 283 unit checks, 237 browser checks and 232
+diagnostic packaged-desktop checks. The hardened runtime also passed native
+startup, normal close/restart, retained synthetic-profile and disabled-inspector
+checks. A separately staged temporary installation verified all 827 inventoried
+files and ran its actual bundled engine, SDK and CLI; it created no user shortcut
+and did not open the default profile.
+
+The portable ZIP contains exactly those files plus the distribution manifest:
+828 files, each checked against its expected SHA-256, with no unexpected,
+duplicate or unsafe archive entries. Its size is 295,857,438 bytes and SHA-256 is
+`1327a89deab1c127159a35d64918a37a6e27873077db488959a1052513814ecc`.
+The four shipped workstation assets match the final source byte for byte.
+These checks qualify the unsigned daily-use candidate, not corporate signing,
+real-study business acceptance or a migration of the user's live profile.
+Lexan investigation is explicitly abandoned and is not a delivery prerequisite.
+
 ## Run the packaged application
 
 The complete portable archive is
-`dist\XLPro-Integration-0.18.3-Windows-x64.zip`. Extract the whole archive, then
+`dist\XLPro-Integration-0.19.0-Windows-x64.zip`. Extract the whole archive, then
 open `XLPro Integration.exe` inside its application directory. The archive
 includes the owned engine, SDK, CLI, runtime, license notices and optional
 installer; no separate old Assistant is needed.
@@ -65,7 +105,7 @@ installer; no separate old Assistant is needed.
 From this directory, open:
 
 ```powershell
-& ".\dist\hardened\0.18.3\XLPro Integration Evaluation-win32-x64\XLPro Integration.exe"
+& ".\dist\hardened\0.19.0\XLPro Integration Evaluation-win32-x64\XLPro Integration.exe"
 ```
 
 Keep the **entire application directory** together. The EXE requires its bundled
@@ -101,7 +141,7 @@ has not been positively qualified. No certificate discovery or signing is attemp
 Only when unsigned evaluation is allowed by organizational policy:
 
 ```powershell
-& ".\dist\hardened\0.18.3\XLPro Integration Evaluation-win32-x64\Install.ps1" -AllowUnsignedEvaluation
+& ".\dist\hardened\0.19.0\XLPro Integration Evaluation-win32-x64\Install.ps1" -AllowUnsignedEvaluation
 ```
 
 Do not bypass execution policy or Windows protections. Hashes detect corruption;
@@ -240,6 +280,63 @@ instructions; source edits do not change an already running engine. Current-stop
 owned-session termination. An already active VS Code bridge keeps its loaded
 extension until its session and window are closed normally; it is not hot-reloaded
 or interrupted to activate a correction.
+
+For an explicitly requested isolated reproduction, `debugger_control` supports
+`prepareIsolation`. It requires an authorized attached study and a native approval,
+but does **not** open VS Code or launch XLPro. It copies the selected workshop's
+entire runtime Data tree, including existing caches but excluding Git metadata,
+into `Engine\qualification\<isolationId>\Data`, copies the study and creates an
+empty dedicated `Profile\cache`. No existing private profile is copied. The tool
+hashes the original/copy files, executable and PDB and publishes `ready.json` only
+after verification. Limits are 40,000 files / 8 GiB and at least 60 GiB remaining
+free disk space. Links, hard-linked files, changing sources and incomplete copies
+fail explicitly. An incomplete directory is retained for inspection, not launched
+or silently removed.
+
+The returned `isolationId` can then be used with `launch`, `useStudy=true` and
+the same study authorized for that send. This requires a **second** native
+approval. Python and the actual extension recheck the baseline; the extension
+uses only the derived Data/profile/cache/study paths and marks the environment
+consumed before attempting startup. A failed or completed attempt is not reused:
+prepare a fresh environment. Arbitrary path/environment overrides and silent
+fallback to the ordinary workshop are not supported. An older bridge without
+`isolationProtocol: 1` is refused before launch and must be closed/reopened normally
+with the updated package. No active user session is interrupted automatically.
+
+This is filesystem separation of the configured runtime roots, **not an OS
+sandbox**, not a guarantee of zero writes and not an isolation of every external
+service/plugin side effect. XLPro may calculate or regenerate caches inside the
+copies. A fresh profile does not inherit the original contour/country/login:
+establish effective runtime selections before interpreting business behavior.
+No actual study, catalogue or XLPro launch is part of the automated synthetic
+isolation tests. No real-data preparation or launch is performed by installing
+or merely opening the application.
+
+Assistant connection, authentication and session creation each have a 60-second
+deadline. Response waiting is separately bounded to 180 seconds in read-only mode
+or 1,200 seconds in agent mode. Every SDK release step has a 10-second deadline;
+failure to stop the owned SDK client requests its scoped `force_stop`, never
+termination of XLPro, VS Code or unrelated Copilot processes. Cleanup errors are
+reported alongside the original error, not hidden behind an endless busy state.
+Interrupt cancels the request even before session creation; cleanup remains bounded
+and is not interrupted a second time. These deadlines bound awaited SDK operations,
+not an OS watchdog for arbitrary blocked Python/native code. The UI displays the
+current SDK phase and last timestamped engine event without inventing percentage
+completion or assuming that a quiet engine is making progress. No request is retried
+automatically, and a repaired lifecycle is not proof of a successful Lexan diagnosis.
+
+Evidence handlers execute in worker threads so synchronous reads cannot starve the
+SDK timer or interrupt callback. Source/catalogue searches retain their literal,
+case-insensitive, tracked-file scope and 15-second deadline. Read-only repository
+status uses the same process runner with its existing 30-second deadline.
+Git starts suspended, joins an owned Windows job, and resumes only after ownership
+is established. Closing that job stops its descendants, including launcher children,
+never unrelated Git, Copilot, XLPro or VS Code processes. Output uses temporary files
+rather than inherited pipes, is limited to 2 MiB per stream and is deleted afterward.
+Git filesystem-monitor hooks and optional index locking are disabled for these reads;
+no global Git configuration changes. Timeout, interruption and ownership failures
+remain explicit errors. These controls do not turn arbitrary native/file operations
+into an OS sandbox or guarantee a successful model answer.
 
 Independent native file reading/comparison needs no engine. UTF-8 text files are
 limited to 1 MiB; excerpts to 120 lines/16,000 characters; displayed differences to
@@ -847,6 +944,42 @@ The observed packaged runtime is Electron 45.1.0, Chromium 156.0.8078.49, Node
 inspection use the developer Node's SQLite, which can differ; consult the
 generated runtime report rather than inferring the desktop version from PATH.
 Automated coverage does not replace real task testing or certify production use.
+
+The 0.18.6 source-search repair passed 277 Node-runner unit tests. Its twelve
+synthetic Python lifecycle cases include synchronous evidence-tool timeout and
+interruption. Eight additional Python cases use real Windows processes to verify
+launcher descendants, inherited output, timeout, cancellation, pre-cancelled work,
+output limits, nonzero exits, refusal before execution on ownership failure and
+unchanged tracked-search inputs/index. A local search of the selected workshop
+also returned normally, including under the frozen engine's DLL search environment;
+this did not contact Copilot, read the full study or launch XLPro.
+The earlier 0.18.5 package/archive remain unchanged. No completed Lexan diagnosis
+is claimed by these repairs or offline checks.
+
+The 0.18.5 lifecycle repair passed 276 Node-runner unit tests, including ten
+synthetic Python cases for blocked startup/auth/session/response, bounded cleanup,
+preserved primary errors, cancellation before session creation and normal success.
+The diagnostic packaged suite passed 232 checks, including actual phase/event
+rendering and no invented progress; the browser suite passed 218 checks.
+The hardened runtime and its isolated installation passed the existing checks.
+These runs use synthetic profiles and mocked model responses: they do not establish
+where the earlier real request blocked or demonstrate a completed Lexan diagnosis.
+The earlier 0.18.4 package and archive are retained unchanged.
+
+The 0.18.4 isolation change passed 275 Node-runner unit tests, including a wrapper
+executing 18 Python qualification cases and 11 tests driving the actual extension's
+launch logic. These cover separate approvals, unchanged originals, fresh copies,
+modified/missing/extra files, links, insufficient space, one-use consumption,
+changes during approval and refusal of an old bridge. The existing eleven Python
+debugger-policy cases and five native-opening cases remain included. The browser
+and diagnostic packaged suites passed 218 and 230 checks respectively. The exact
+hardened runtime and its isolated installed copy passed startup/restart and
+inspection refusal; 827 installed runtime files were rehashed. The frozen
+qualification module, debugger execution code, tool policy and bundled extension
+match the reviewed source. The earlier native GUI dispatch evidence remains
+versioned 0.18.3 with unchanged launcher/native source hashes; it is not a new
+0.18.4 real-workshop test. No real Data snapshot, study launch or Lexan rendering
+is qualified by these automated checks. The 0.18.3 archive is retained unchanged.
 
 The 0.18.3 operational correction passed 263 unit tests, including eleven Python
 debugger-policy/workspace cases, five Python native-opening cases and four tests

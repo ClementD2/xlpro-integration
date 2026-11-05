@@ -72,9 +72,11 @@ export default async function verifyTracking(page, { baseUrl, screenshotDirector
   check("Editing one meeting does not alter another meeting's outcomes",
     await page.locator(".meeting-review-row p").textContent() === "Consigner la prochaine vérification.");
   await page.locator("#assistant-link").click();
+  await page.getByRole("button", { name: "Retour au suivi", exact: true }).click();
   await page.locator("#report").waitFor({ state: "visible" });
   check("Custom dossier starts its manual report without synthetic conclusions",
     await page.locator("#report").inputValue() === "" && await page.locator(".evidence-entry").count() === 0);
+  await page.getByRole("button", { name: "Preuves", exact: true }).click();
   await page.getByRole("button", { name: "Comparer les deux côtés", exact: false }).click();
   check("Custom comparison does not fabricate expected/observed data",
     await page.locator(".comparison-table").count() === 0 &&
