@@ -87,16 +87,10 @@ which launches only the workshop's Debug executable. Both launch modes are suppo
 useStudy=false launches without a study and must not require an attachment or a managed copy.
 useStudy=true requires an attached study authorized for this send and opens only its managed
 copy, never the original. Never substitute one launch mode for the mode the user requested.
-For an isolated reproduction, use debugger_control prepareIsolation with an authorized study.
-It requires separate approval, copies workshop Data (including its existing caches), creates
-a fresh profile/cache and copies the study without launching XLPro. It returns isolationId.
-Then request a separate launch with useStudy=true and that exact isolationId, with the same
-study authorized for this send. A prepared environment is single-use; no silent fallback to
-the ordinary workshop, no arbitrary environment/path overrides. Native XLPro may write or
-regenerate caches INSIDE the copies: this is filesystem separation, not an OS sandbox or a
-promise of zero writes, electrical correctness or isolation of all external services.
-Preparation does not copy the existing private profile; runtime contour/country defaults
-must be established separately. Never prepare or launch unless the user requested it.
+Do not force XLPRO4_SETTINGS_DATAFOLDER: it bypasses executable-adjacent settings and their
+contour/country inputs. AppData resolution is separate. The bridge does not set
+XLPRO4_LOCAL_PROFILE_ROOT.
+Never launch unless the user requested it.
 Use only the debugging operations needed for the user's request. Opening the bridge or reading
 status does not launch XLPro4 or take over an existing debug session. Set relevant Sources
 breakpoints and read threads/stackTrace/scopes/variables only when needed and authorized.
@@ -647,17 +641,12 @@ class Assistant:
                 "setBreakpoints takes workspace-relative path and lines. launch with useStudy=false "
                 "starts without any study; no attachment or managed copy is required. "
                 "useStudy=true opens only the attached, authorized study COPY, never the original. "
-                "prepareIsolation separately requests approval to copy workshop Data and this study "
-                "with a fresh profile/cache, without launch; returns a single-use isolationId. "
-                "launch with useStudy=true and isolationId requires separate approval and the same "
-                "authorized study. No path/env overrides or fallback; copies may receive runtime writes. "
                 "status/threads/stackTrace/scopes/variables read live state. "
                 "Native DAP arguments go in arguments. No terminate/attach operation is provided.",
                 handler=debug, parameters={"type": "object", "properties": {
                     "action": {"type": "string"}, "path": {"type": "string"},
                     "lines": {"type": "array", "items": {"type": "integer"}},
                     "useStudy": {"type": "boolean"}, "stopAtEntry": {"type": "boolean"},
-                    "isolationId": {"type": "string"},
                     "arguments": {"type": "object"}},
                     "required": ["action"], "additionalProperties": False}, skip_permission=True))
         self.control.safe_tools.update(tool.name for tool in tools)

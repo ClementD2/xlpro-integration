@@ -18,11 +18,10 @@ import urllib.request
 
 from assistant_service import checked_path, write_json
 from engine_settings import launch_vscode
-from qualification_runtime import prepare_runtime, verify_runtime
 
 
 READ_ACTIONS = {"status", "threads", "stackTrace", "scopes", "variables", "exceptionInfo"}
-EXEC_ACTIONS = {"prepareIsolation", "setBreakpoints", "launch", "continue", "next", "stepIn", "stepOut", "pause", "evaluate", "close"}
+EXEC_ACTIONS = {"setBreakpoints", "launch", "continue", "next", "stepIn", "stepOut", "pause", "evaluate", "close"}
 
 
 class AgentDebugger:
@@ -58,7 +57,7 @@ class AgentDebugger:
             headers={"Authorization": "Bearer " + record["token"], "Content-Type": "application/json"})
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         try:
-            with opener.open(request, timeout=120 if payload.get("isolationId") else 30) as response:
+            with opener.open(request, timeout=30) as response:
                 body = response.read(256 * 1024 + 1)
                 if len(body) > 256 * 1024:
                     raise ValueError("Résultat du débogueur trop volumineux.")
@@ -149,9 +148,6 @@ class AgentDebugger:
     def execute(self, arguments, control, study=None, runtime_endpoint=None):
         """Read debugger state or request explicit approval before a fixed debugger operation.
 
-        prepareIsolation copies Data and the authorized study into a fresh local profile
-        environment without launching. launch with its isolationId verifies and consumes
-        that single-use baseline; omission preserves the existing workshop launch.
         action otherwise selects open/status, launch, setBreakpoints or a supported DAP request.
         Sources are workspace-relative. launch can open only the authorized study copy.
         Expressions can have side effects and are never evaluated without human approval.
@@ -159,18 +155,8 @@ class AgentDebugger:
         action = arguments.get("action")
         if action not in READ_ACTIONS | EXEC_ACTIONS | {"open"}:
             raise ValueError("Action de débogage non autorisée.")
-        if "isolationId" in arguments and action != "launch":
-            raise ValueError("L'identifiant de qualification s'utilise uniquement au lancement.")
         payload = dict(action=action)
-        if action == "prepareIsolation":
-            if study is None:
-                raise ValueError("Joins l'étude et autorise sa lecture avant de préparer la qualification.")
-            payload.update(sourceData=str(self.workshop / "Data"),
-                           destination=str(self.home / "qualification"),
-                           studySha256=study.sha256,
-                           limits="40 000 fichiers / 8 Gio ; conserver 60 Gio libres",
-                           effect="Copies locales uniquement, profil vierge ; aucun lancement ni régénération.")
-        elif action == "setBreakpoints":
+        if action == "setBreakpoints":
             path = checked_path(self.root, arguments.get("path"), size_limit=8 * 1024 * 1024)
             if path.relative_to(self.root).parts[0] != "Sources":
                 raise ValueError("Point d'arrêt limité aux sources de cet atelier.")
@@ -184,12 +170,6 @@ class AgentDebugger:
                 raise ValueError("Joins l'étude et autorise sa lecture avant de lancer sa copie.")
             payload.update(study=arguments.get("useStudy") is True,
                            stopAtEntry=arguments.get("stopAtEntry") is True)
-            if "isolationId" in arguments:
-                if not payload["study"]:
-                    raise ValueError("Le lancement isolé exige useStudy=true et la même étude autorisée.")
-                payload["isolationId"] = arguments["isolationId"]
-                payload["manifestSha256"] = verify_runtime(
-                    self.home, self.workshop, arguments["isolationId"], study)
             if runtime_endpoint:
                 payload["runtimeEndpoint"] = runtime_endpoint
         elif action not in ("open", "status", "close"):
@@ -223,30 +203,16 @@ class AgentDebugger:
             if action == "launch":
                 title = "Lancer le XLPro4 local sous débogueur" + (
                     f" sur une copie de {study.name}" if payload["study"] else " sans étude")
-                if payload.get("isolationId"):
-                    title += " — qualification isolée à usage unique"
-            elif action == "prepareIsolation":
-                title = "Préparer des copies Data et étude avec profil/caches dédiés, sans lancer XLPro"
             if not control.request("debugger", title, preview):
                 raise ValueError("Action de débogage refusée par l'utilisateur.")
         with self.lock:
-            if action == "prepareIsolation":
-                self.assert_safe()
-                return json.dumps(prepare_runtime(self.home, self.workshop, study), ensure_ascii=False)
             if action == "open":
                 self._open()
                 return json.dumps(self._call({"action": "status"}), ensure_ascii=False)
             if action == "launch":
                 self.assert_safe()
-                if payload.get("isolationId"):
-                    current_manifest = verify_runtime(
-                        self.home, self.workshop, payload["isolationId"], study)
-                    if current_manifest != payload["manifestSha256"]:
-                        raise ValueError("L'inventaire a changé pendant la confirmation ; aucun lancement effectué.")
                 self._open()
-                if payload.get("isolationId") and self._call({"action": "status"}).get("isolationProtocol") != 1:
-                    raise ValueError("Ce pont ne prend pas en charge l'isolation. Ferme sa fenêtre puis rouvre le nouveau pont ; aucun lancement effectué.")
-                if payload["study"] and not payload.get("isolationId"):
+                if payload["study"]:
                     self._copy_study(study)
             result = self._call(payload)
         output = json.dumps(result, ensure_ascii=False)
