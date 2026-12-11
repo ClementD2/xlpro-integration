@@ -29,10 +29,9 @@ indefinitely during timeout cleanup.
 Version 0.18.5 introduced deadlines for SDK connection, authentication, session creation, response
 waiting and cleanup, supports interruption before session creation, and displays
 the current phase and last actual engine event instead of an unexplained busy state.
-Version 0.18.4 adds separately approved preparation and launch of a single-use
-qualification environment: verified Data and study copies, with a fresh profile
-and dedicated caches. It preserves ordinary workshop launching and refuses an
-old bridge rather than silently ignoring isolation.
+Version 0.18.4 added separately approved preparation and launch of a single-use
+qualification environment. That isolated Data-copy path has since been removed;
+the debugger launches directly in the selected workshop.
 Version 0.18.3 clears obsolete debugger stop metadata after resumption and
 termination, follows actual Assistant/command progress, and dispatches native
 VS Code opening directly without waiting for the editor's lifetime.
@@ -264,6 +263,14 @@ The debugger has two distinct, explicitly approved launch modes:
 requiring or preparing any study. `useStudy=true` requires an attached study
 authorized for that send and prepares only its managed working copy, never the
 original. Both modes retain the workshop safety guard and per-action confirmation.
+Manual source breakpoints in the VS Code workspace apply to this guarded
+`cppvsdbg` session; there is no separate unguarded launch entry.
+The bridge no longer forces `XLPRO4_SETTINGS_DATAFOLDER` or
+`XLPRO4_LOCAL_PROFILE_ROOT`. The forced Data-folder setting bypassed the executable-
+adjacent settings and their contour/country inputs. AppData resolution is separate
+and is not changed here.
+The QML cache remains under the workshop's `Profile\cache`. No launch-time
+improvement has been measured.
 `stopAtEntry=true` intentionally pauses before normal application startup; an
 absent application window at that point is not evidence of failed launch.
 Opening the bridge and reading its idle status neither launches XLPro4 nor takes
@@ -280,37 +287,6 @@ instructions; source edits do not change an already running engine. Current-stop
 owned-session termination. An already active VS Code bridge keeps its loaded
 extension until its session and window are closed normally; it is not hot-reloaded
 or interrupted to activate a correction.
-
-For an explicitly requested isolated reproduction, `debugger_control` supports
-`prepareIsolation`. It requires an authorized attached study and a native approval,
-but does **not** open VS Code or launch XLPro. It copies the selected workshop's
-entire runtime Data tree, including existing caches but excluding Git metadata,
-into `Engine\qualification\<isolationId>\Data`, copies the study and creates an
-empty dedicated `Profile\cache`. No existing private profile is copied. The tool
-hashes the original/copy files, executable and PDB and publishes `ready.json` only
-after verification. Limits are 40,000 files / 8 GiB and at least 60 GiB remaining
-free disk space. Links, hard-linked files, changing sources and incomplete copies
-fail explicitly. An incomplete directory is retained for inspection, not launched
-or silently removed.
-
-The returned `isolationId` can then be used with `launch`, `useStudy=true` and
-the same study authorized for that send. This requires a **second** native
-approval. Python and the actual extension recheck the baseline; the extension
-uses only the derived Data/profile/cache/study paths and marks the environment
-consumed before attempting startup. A failed or completed attempt is not reused:
-prepare a fresh environment. Arbitrary path/environment overrides and silent
-fallback to the ordinary workshop are not supported. An older bridge without
-`isolationProtocol: 1` is refused before launch and must be closed/reopened normally
-with the updated package. No active user session is interrupted automatically.
-
-This is filesystem separation of the configured runtime roots, **not an OS
-sandbox**, not a guarantee of zero writes and not an isolation of every external
-service/plugin side effect. XLPro may calculate or regenerate caches inside the
-copies. A fresh profile does not inherit the original contour/country/login:
-establish effective runtime selections before interpreting business behavior.
-No actual study, catalogue or XLPro launch is part of the automated synthetic
-isolation tests. No real-data preparation or launch is performed by installing
-or merely opening the application.
 
 Assistant connection, authentication and session creation each have a 60-second
 deadline. Response waiting is separately bounded to 180 seconds in read-only mode

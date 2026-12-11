@@ -34,82 +34,6 @@ function activate(context) {
       current=parent;
     }
   };
-  const fileIdentity = file => {
-    plainPath(file);
-    const before=fs.statSync(file);
-    if(!before.isFile()||before.nlink!==1)throw new Error("Linked or non-regular qualification file.");
-    const hash=crypto.createHash("sha256"),buffer=Buffer.alloc(1024*1024);
-    const descriptor=fs.openSync(file,"r");
-    try {
-      let bytes;
-      while((bytes=fs.readSync(descriptor,buffer,0,buffer.length,null))>0)hash.update(buffer.subarray(0,bytes));
-    } finally {fs.closeSync(descriptor);}
-    const after=fs.statSync(file);
-    if(before.size!==after.size||before.mtimeMs!==after.mtimeMs||before.ino!==after.ino)
-      throw new Error("Qualification file changed while reading.");
-    return {bytes:after.size,sha256:hash.digest("hex")};
-  };
-  const verifiedQualification = payload => {
-    if(payload.study!==true||typeof payload.isolationId!=="string"||!/^[a-f0-9]{32}$/.test(payload.isolationId)
-        ||typeof payload.manifestSha256!=="string"||!/^[a-f0-9]{64}$/.test(payload.manifestSha256))
-      throw new Error("Invalid isolated qualification request.");
-    const base=path.join(home,"qualification",payload.isolationId);
-    const ready=path.join(base,"ready.json");
-    plainPath(ready);
-    if(fs.existsSync(path.join(base,"launch-consumed")))throw new Error("Qualification already consumed; prepare a new one.");
-    if(!fs.statSync(ready).isFile()||fs.statSync(ready).nlink!==1||fs.statSync(ready).size>16*1024*1024)
-      throw new Error("Missing or oversized qualification manifest.");
-    const bytes=fs.readFileSync(ready);
-    if(crypto.createHash("sha256").update(bytes).digest("hex")!==payload.manifestSha256)
-      throw new Error("Qualification manifest changed after approval.");
-    const manifest=JSON.parse(bytes.toString("utf8"));
-    if(manifest.format!=="xlpro-qualification-v1"||manifest.id!==payload.isolationId
-        ||manifest.workshop!==workshop||!Array.isArray(manifest.files)||!manifest.files.length
-        ||manifest.files.length>40000)throw new Error("Qualification does not match this workshop.");
-    const matches=(file,expected)=>{
-      const actual=fileIdentity(file);
-      if(!expected||actual.bytes!==expected.bytes||actual.sha256!==expected.sha256)
-        throw new Error("Qualification baseline changed.");
-    };
-    matches(path.join(common,"XLPro4.exe"),manifest.binary);
-    matches(path.join(common,"XLPro4.pdb"),manifest.symbols);
-    matches(path.join(base,"study.xl4"),manifest.study);
-    const expected=new Map();
-    let total=0;
-    for(const entry of manifest.files) {
-      if(typeof entry.path!=="string"||entry.path.includes("\\")||entry.path.includes(":")
-          ||entry.path.split("/").some(part=>!part||part==="."||part==="..")
-          ||expected.has(entry.path.toLowerCase())||!Number.isSafeInteger(entry.bytes)||entry.bytes<0
-          ||typeof entry.sha256!=="string"||!/^[a-f0-9]{64}$/.test(entry.sha256))
-        throw new Error("Invalid qualification data inventory.");
-      expected.set(entry.path.toLowerCase(),entry);
-      total+=entry.bytes;
-    }
-    if(total>8*1024**3)throw new Error("Qualification data exceeds its size limit.");
-    const data=path.join(base,"Data");
-    const visit=folder=>{
-      plainPath(folder);
-      for(const entry of fs.readdirSync(folder,{withFileTypes:true})) {
-        const file=path.join(folder,entry.name);
-        plainPath(file);
-        if(entry.isDirectory())visit(file);
-        else {
-          const relative=path.relative(data,file).split(path.sep).join("/").toLowerCase();
-          const record=expected.get(relative);
-          if(!record||!entry.isFile())throw new Error("Unexpected qualification data file.");
-          matches(file,record);expected.delete(relative);
-        }
-      }
-    };
-    visit(data);
-    if(expected.size)throw new Error("Qualification data files are missing.");
-    const profile=path.join(base,"Profile"),cache=path.join(profile,"cache");
-    plainPath(cache);
-    const entries=fs.readdirSync(profile);
-    if(entries.length!==1||entries[0]!=="cache"||fs.readdirSync(cache).length)
-      throw new Error("Qualification profile/cache is no longer fresh.");
-    return {base,data,profile,cache,study:path.join(base,"study.xl4")};
-  };
   plainPath(home);
   plainPath(workshop);
   plainPath(root);
@@ -139,7 +63,7 @@ function activate(context) {
     if(session===owned){owned=null;status={...status,running:false,stopped:false,threadId:null,reason:null};}
   }));
   async function action(payload) {
-    if(payload.action==="status")return {...status,sessionActive:Boolean(owned),isolationProtocol:1};
+    if(payload.action==="status")return {...status,sessionActive:Boolean(owned)};
     if(payload.action==="close") {
       if(owned)throw new Error(status.running
         ?"Close XLPro4 normally before closing its debugger window."
@@ -176,9 +100,8 @@ function activate(context) {
         {cwd:root,windowsHide:true,timeout:20000,maxBuffer:65536},
         (error,stdout,stderr)=>error?reject(new Error(`Workshop safety check refused launch: ${stderr||stdout||error.message}`)):resolve()));
       const args=["--no-recover","--no-console","--disable-analytics"];
-      const isolated=payload.isolationId===undefined?null:verifiedQualification(payload);
       if(payload.study===true) {
-        const study=isolated?isolated.study:path.join(home,"debug-study","study.xl4");
+        const study=path.join(home,"debug-study","study.xl4");
         plainPath(study);
         if(!fs.statSync(study).isFile())throw new Error("Study copy missing.");
         args.push(study);
@@ -190,18 +113,13 @@ function activate(context) {
       const folders=vscode.workspace.workspaceFolders||[];
       const folder=folders.find(item=>path.resolve(item.uri.fsPath).toLowerCase()===root.toLowerCase());
       if(!folder)throw new Error("Open this workshop's workspace in VS Code.");
-      if(isolated)fs.writeFileSync(path.join(isolated.base,"launch-consumed"),"Single-use launch requested.",{flag:"wx"});
       status={running:false,stopped:false,threadId:null,reason:null,pid:null,breakpoints:[],error:null};
       const started=await vscode.debug.startDebugging(folder,{
         name,type:"cppvsdbg",request:"launch",program,cwd:common,args,
         stopAtEntry:payload.stopAtEntry===true,console:"internalConsole",
-        environment:[
-          {name:"XLPRO4_SETTINGS_DATAFOLDER",value:isolated?isolated.data:path.join(workshop,"Data")},
-          {name:"XLPRO4_LOCAL_PROFILE_ROOT",value:isolated?isolated.profile:path.join(workshop,"Profile")},
-          {name:"QML_DISK_CACHE_PATH",value:isolated?isolated.cache:path.join(workshop,"Profile","cache")}
-        ],
+        environment:[{name:"QML_DISK_CACHE_PATH",value:path.join(workshop,"Profile","cache")}],
         symbolOptions:{searchMicrosoftSymbolServer:false,searchPaths:[common],
-          cachePath:isolated?path.join(isolated.cache,"symbols"):path.join(workshop,"Profile","cache","symbols")}
+          cachePath:path.join(workshop,"Profile","cache","symbols")}
       });
       if(!started)throw new Error("VS Code refused C++ debugging. Check workspace trust and the C++ extension.");
       return {started:true,status};
